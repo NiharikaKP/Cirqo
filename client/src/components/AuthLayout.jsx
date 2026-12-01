@@ -1,5 +1,6 @@
 import Avatar from "./Avatar";
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 // A small real-looking conversation, followed by what "Catch me up" makes of it.
 const MISSED = [
@@ -22,6 +23,9 @@ export default function AuthLayout({ title, subtitle, children }) {
         <div className="flex items-center gap-2.5">
           <Logo size={30} animated />
           <span className="font-display text-2xl font-bold">Cirqo</span>
+          <div className="-mr-2.5 ml-auto">
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="my-auto w-full max-w-sm py-10">
@@ -31,7 +35,7 @@ export default function AuthLayout({ title, subtitle, children }) {
         </div>
       </main>
 
-      <aside className="aurora hidden px-12 py-16 lg:flex lg:flex-col lg:justify-center xl:px-20">
+      <aside className="midnight-glow hidden px-12 py-16 lg:flex lg:flex-col lg:justify-center xl:px-20">
         <div className="max-w-lg">
           <h2 className="text-5xl leading-[1.05] font-semibold tracking-tight text-balance">
             Miss a day. Catch up in a minute.
@@ -43,7 +47,7 @@ export default function AuthLayout({ title, subtitle, children }) {
                 <Avatar name={message.name} size={34} />
                 <div>
                   <p className="text-sm font-semibold">{message.name}</p>
-                  <p className="text-ink-soft">{message.text}</p>
+                  <p>{message.text}</p>
                 </div>
               </li>
             ))}

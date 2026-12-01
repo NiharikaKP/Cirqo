@@ -65,7 +65,7 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-ink-soft">
         Already have an account?{" "}
-        <Link to="/login" state={location.state} className="font-semibold text-accent underline underline-offset-4">
+        <Link to="/login" state={location.state} className="font-semibold text-link underline underline-offset-4">
           Log in
         </Link>
       </p>

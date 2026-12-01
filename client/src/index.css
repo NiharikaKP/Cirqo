@@ -1,33 +1,41 @@
 @import "tailwindcss";
 
-/* Theme: Midnight screens with Aurora accents.
-   Each token becomes a Tailwind class, e.g. --color-accent → bg-accent, text-accent.
+/* Theme: Midnight Workspace (navy + electric blue), in dark and light mode.
+
+   @theme holds the dark colors. Each one becomes a Tailwind class, e.g. --color-side → bg-side.
+   Light mode redefines the same names further down, so components never need to know
+   which mode is on. The mode itself is the data-theme attribute on <html>.
+
    One job per accent color:
-     accent (teal)  = actions, links, selected items
-     ai (violet)    = AI features such as Catch me up
-     unread (amber) = something new for you: unread counts, mentions */
+     accent (electric blue) = buttons and the current workspace
+     link                   = the same blue, adjusted to be readable as text
+     ai (ice blue)          = AI features such as Catch me up
+     unread (amber)         = something new for you: unread counts, mentions */
 @theme {
   --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --font-display: "Gabarito", system-ui, sans-serif;
 
-  /* Surfaces, darkest to lightest */
-  --color-rail: #0a0d13; /* workspace rail, user bar */
-  --color-side: #10141c; /* channel sidebar, login page */
-  --color-panel: #171d28; /* chat */
-  --color-raised: #202837; /* inputs, hovered rows */
-  --color-line: #39455a; /* borders */
+  /* Surfaces */
+  --color-rail: #060b1a; /* workspace rail, user bar */
+  --color-side: #0b1329; /* channel sidebar, login page */
+  --color-panel: #101a36; /* chat */
+  --color-raised: #1a274d; /* hovered rows, notices, toasts */
+  --color-field: #18244a; /* text inputs */
+  --color-line: #364775; /* borders */
 
   /* Text */
-  --color-ink: #e8ecf4;
-  --color-ink-soft: #9aa6ba;
+  --color-ink: #e9eefb;
+  --color-ink-soft: #a0aed0;
 
   /* Accents. "on-" is the text color to use on top of that accent. */
-  --color-accent: #4fd8c0;
-  --color-accent-hover: #7ee8d5;
-  --color-on-accent: #06211d;
-  --color-selected: #163a3c; /* selected channel: dark teal */
-  --color-ai: #b09cff;
-  --color-on-ai: #1a1038;
+  --color-accent: #2962ff;
+  --color-accent-hover: #1f51e0;
+  --color-on-accent: #ffffff;
+  --color-link: #85aaff;
+  --color-selected: #17306f; /* selected channel */
+  --color-on-selected: #d5e1ff;
+  --color-ai: #6cd8ff;
+  --color-on-ai: #04212e;
   --color-unread: #ffb454;
   --color-on-unread: #2a1a02;
   --color-danger: #ff9a93;
@@ -35,14 +43,37 @@
 }
 
 @layer base {
+  [data-theme="light"] {
+    --color-rail: #d3def5;
+    --color-side: #e9effc;
+    --color-panel: #ffffff;
+    --color-raised: #dde7fb;
+    --color-field: #ffffff;
+    --color-line: #b4c3e3;
+
+    --color-ink: #0d1a3a;
+    --color-ink-soft: #46567d;
+
+    --color-link: #1746c9;
+    --color-selected: #c6d7ff;
+    --color-on-selected: #0f2f8c;
+    --color-danger: #b3261e;
+    --color-online: #1a8f4c;
+  }
+
   html,
   body,
   #root {
     height: 100%;
   }
 
+  /* Tells the browser to draw scrollbars and form controls in the same mode. */
   html {
-    color-scheme: dark; /* dark scrollbars and browser controls */
+    color-scheme: dark;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
   }
 
   body {
@@ -62,23 +93,22 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-link);
     outline-offset: 2px;
   }
 
-  /* Browsers paint autofilled inputs pale yellow or blue. Keep them dark. */
+  /* Browsers paint autofilled inputs in their own color. Keep ours. */
   input:autofill {
-    box-shadow: inset 0 0 0 100px var(--color-raised);
+    box-shadow: inset 0 0 0 100px var(--color-field);
     -webkit-text-fill-color: var(--color-ink);
   }
 }
 
-/* Northern lights behind the login preview: teal and violet glows over midnight. */
-.aurora {
+/* Login preview: electric blue light rising over navy. It uses the tokens, so it follows the mode. */
+.midnight-glow {
   background:
-    radial-gradient(60% 45% at 20% 0%, rgb(79 216 192 / 0.38), transparent 70%),
-    radial-gradient(65% 55% at 85% 12%, rgb(140 110 255 / 0.42), transparent 72%),
-    radial-gradient(80% 35% at 55% 100%, rgb(79 216 192 / 0.14), transparent 70%),
+    radial-gradient(75% 55% at 100% 0%, color-mix(in srgb, var(--color-accent) 50%, transparent), transparent 72%),
+    radial-gradient(60% 40% at 0% 100%, color-mix(in srgb, var(--color-accent) 24%, transparent), transparent 70%),
     var(--color-rail);
 }
 

@@ -6,7 +6,7 @@ export default function Logo({ size = 32, animated = false }) {
         d="M21.7 6.2A11.3 11.3 0 1 0 27.3 16"
         pathLength="100"
         fill="none"
-        stroke="var(--color-accent)"
+        stroke="var(--color-link)"
         strokeWidth="4.5"
         strokeLinecap="round"
         className={animated ? "draw-ring" : undefined}

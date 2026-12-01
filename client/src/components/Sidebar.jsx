@@ -51,7 +51,7 @@ function Section({ title, children }) {
 
 function Row({ icon, label, unread, active, onClick }) {
   let style = "text-ink-soft hover:bg-raised hover:text-ink";
-  if (active) style = "bg-selected text-accent";
+  if (active) style = "bg-selected text-on-selected";
   else if (unread > 0) style = "font-semibold text-ink hover:bg-raised";
 
   return (

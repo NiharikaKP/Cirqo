@@ -2,7 +2,7 @@
 export default function Composer({ title }) {
   return (
     <form className="px-5 pb-5" onSubmit={(event) => event.preventDefault()}>
-      <div className="flex items-center gap-2 rounded-3xl border border-line bg-raised py-1.5 pr-1.5 pl-5">
+      <div className="flex items-center gap-2 rounded-3xl border border-line bg-field py-1.5 pr-1.5 pl-5">
         <label htmlFor="composer" className="sr-only">
           Message {title}
         </label>

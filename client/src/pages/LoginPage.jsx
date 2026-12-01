@@ -51,7 +51,7 @@ export default function LoginPage() {
 
       <p className="mt-6 text-ink-soft">
         New to Cirqo?{" "}
-        <Link to="/register" state={location.state} className="font-semibold text-accent underline underline-offset-4">
+        <Link to="/register" state={location.state} className="font-semibold text-link underline underline-offset-4">
           Create an account
         </Link>
       </p>

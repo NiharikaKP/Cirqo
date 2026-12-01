@@ -1,4 +1,5 @@
 import Logo from "./Logo";
+import ThemeToggle from "./ThemeToggle";
 
 // Narrow strip on the far left: one round button per workspace.
 export default function WorkspaceRail({ workspaces, activeId, onSelect }) {
@@ -19,7 +20,7 @@ export default function WorkspaceRail({ workspaces, activeId, onSelect }) {
                 className={`flex size-11 items-center justify-center rounded-full font-display text-lg font-semibold ${
                   active
                     ? "bg-accent text-on-accent ring-2 ring-accent ring-offset-2 ring-offset-rail"
-                    : "bg-raised text-ink hover:bg-selected hover:text-accent"
+                    : "bg-raised text-ink hover:bg-selected hover:text-on-selected"
                 }`}
               >
                 {workspace.name[0].toUpperCase()}
@@ -28,6 +29,9 @@ export default function WorkspaceRail({ workspaces, activeId, onSelect }) {
           );
         })}
       </ul>
+      <div className="mt-auto">
+        <ThemeToggle />
+      </div>
     </nav>
   );
 }

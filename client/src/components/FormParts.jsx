@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 
 const inputStyle =
-  "w-full rounded-xl border border-line bg-raised px-4 py-3 outline-none focus:border-accent focus:ring-2 focus:ring-accent/25";
+  "w-full rounded-xl border border-line bg-field px-4 py-3 outline-none focus:border-link focus:ring-2 focus:ring-link/30";
 
 export function TextField({ label, hint, ...inputProps }) {
   const id = useId();
