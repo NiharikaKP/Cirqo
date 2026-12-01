@@ -1,9 +1,9 @@
 import Channel from "../models/Channel.js";
 import Message from "../models/Message.js";
-import { getChannel } from "../services/access.js";
+import { findMember, getChannel, getJoinedChannel, getWorkspace } from "../services/access.js";
 import { toChannelView } from "../services/channels.js";
 import { createMessage } from "../services/messages.js";
-import { removeUserFromRoom, rooms } from "../services/realtime.js";
+import { emitTo, removeUserFromRoom, rooms } from "../services/realtime.js";
 import HttpError from "../utils/HttpError.js";
 import { asId } from "../utils/validate.js";
 
@@ -40,6 +40,28 @@ export async function leaveChannel(req, res) {
   if (channel.type === "private") removeUserFromRoom(req.userId, rooms.channel(channel._id));
 
   res.json({ ok: true });
+}
+
+// POST /api/channels/:id/members
+// Private channels only. Everyone in the channel may add people from the workspace.
+export async function addMember(req, res) {
+  const userId = asId(req.body?.userId, "user");
+  const channel = await getJoinedChannel(req.params.id, req.userId);
+  if (channel.type !== "private") throw new HttpError(400, "People can only be added to private channels");
+
+  const workspace = await getWorkspace(channel.workspaceId.toString(), req.userId);
+  if (!findMember(workspace, userId)) throw new HttpError(404, "This person is not in the workspace");
+
+  const added = await Channel.findOneAndUpdate(
+    { _id: channel._id, "members.userId": { $ne: userId } },
+    { $push: { members: { userId, lastReadAt: new Date() } } },
+    { new: true }
+  );
+  // No match = somebody else added them already. Nothing to announce then.
+  if (added) emitTo(rooms.user(userId), "channel:new", await toChannelView(added, userId));
+
+  const current = added || (await Channel.findById(channel._id));
+  res.json(await toChannelView(current, req.userId));
 }
 
 // GET /api/channels/:id/messages?before=<messageId>&limit=30

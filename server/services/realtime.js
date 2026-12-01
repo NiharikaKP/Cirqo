@@ -17,8 +17,9 @@ export function toPlain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-export function emitTo(room, event, payload) {
-  io?.to(room).emit(event, toPlain(payload));
+// room can be one room or a list of rooms. Sockets that are in exceptRoom are left out.
+export function emitTo(room, event, payload, exceptRoom = []) {
+  io?.to(room).except(exceptRoom).emit(event, toPlain(payload));
 }
 
 // Adds or removes every open tab of a user to/from a room.

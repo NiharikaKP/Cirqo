@@ -1,25 +1,23 @@
-// Used by both POST /channels/:id/messages and the message:send socket event,
-// so both follow the same rules.
+// Everything that changes messages. createMessage is used by both POST /channels/:id/messages
+// and the message:send socket event, so both follow the same rules.
 import Message from "../models/Message.js";
 import HttpError from "../utils/HttpError.js";
-import { asText } from "../utils/validate.js";
-import { getJoinedChannel } from "./access.js";
+import { asEmoji, asText } from "../utils/validate.js";
+import { getJoinedChannel, getMessage } from "./access.js";
 import { emitTo, rooms, toPlain } from "./realtime.js";
 
 const MAX_TEXT = 4000;
 const MAX_ATTACHMENTS = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_REACTIONS = 20; // different emojis on one message
+const MAX_TRIES = 5; // saving a reaction
 
 // sender = { _id, name, avatar } of the logged-in user.
 export async function createMessage({ sender, channelId, text, attachments, parentId }) {
   const channel = await getJoinedChannel(channelId, sender._id);
 
-  const cleanText = asText(text).trim();
   const cleanAttachments = checkAttachments(attachments);
-  if (!cleanText && cleanAttachments.length === 0) throw new HttpError(400, "Write a message first");
-  if (cleanText.length > MAX_TEXT) {
-    throw new HttpError(400, `Messages can have at most ${MAX_TEXT} characters`);
-  }
+  const cleanText = checkText(text, cleanAttachments);
   // Phase 4 adds threads. Until then, refuse instead of saving a reply as a normal message.
   if (parentId) throw new HttpError(400, "Thread replies are not available yet");
 
@@ -35,7 +33,99 @@ export async function createMessage({ sender, channelId, text, attachments, pare
   // Same shape as populate("senderId", "name avatar"), without asking the database again.
   const message = toPlain({ ...saved.toJSON(), senderId: sender });
   emitTo(rooms.channel(channel._id), "message:new", message);
+
+  // Everyone else in the channel, also when they are looking at another one.
+  const others = channel.members.filter((member) => !member.userId.equals(sender._id));
+  if (others.length > 0) {
+    const userRooms = others.map((member) => rooms.user(member.userId));
+    emitTo(userRooms, "unread:update", { channelId: channel._id });
+  }
   return message;
+}
+
+export async function editMessage({ user, messageId, text }) {
+  const message = await getMessage(messageId, user._id);
+  if (!message.senderId.equals(user._id)) throw new HttpError(403, "You can only edit your own messages");
+
+  const cleanText = checkText(text, message.attachments);
+  // deletedAt is in the filter: if the message is deleted at the same moment, deleting wins.
+  const saved = await Message.findOneAndUpdate(
+    { _id: message._id, deletedAt: null },
+    { $set: { text: cleanText, editedAt: new Date() } },
+    { new: true }
+  );
+  if (!saved) throw new HttpError(404, "This message was deleted");
+
+  const updated = toPlain({ ...saved.toJSON(), senderId: user });
+  emitTo(rooms.channel(saved.channelId), "message:updated", updated);
+  return updated;
+}
+
+// Soft delete: the message stays in the list as "This message was deleted", its content is gone.
+export async function deleteMessage({ user, messageId }) {
+  const message = await getMessage(messageId, user._id);
+  if (!message.senderId.equals(user._id)) throw new HttpError(403, "You can only delete your own messages");
+
+  await Message.updateOne(
+    { _id: message._id },
+    { $set: { deletedAt: new Date(), text: "", attachments: [] } }
+  );
+  const { channelId, parentId } = message;
+  emitTo(rooms.channel(channelId), "message:deleted", { messageId: message._id, channelId, parentId });
+}
+
+// Adds my reaction, or removes it if I already reacted with this emoji.
+export async function toggleReaction({ user, messageId, emoji }) {
+  const cleanEmoji = asEmoji(emoji);
+
+  // Two people can react in the same moment. Whoever saves second would overwrite the first one,
+  // so we only save if the message hasn't changed since we read it. If it has, we start again.
+  for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
+    const message = await getMessage(messageId, user._id);
+    const reactions = withToggled(message.reactions, cleanEmoji, user._id);
+
+    const saved = await Message.findOneAndUpdate(
+      { _id: message._id, deletedAt: null, updatedAt: message.updatedAt },
+      { $set: { reactions } },
+      { new: true }
+    );
+    if (saved) {
+      const { _id, channelId } = saved;
+      emitTo(rooms.channel(channelId), "reaction:updated", { messageId: _id, channelId, reactions });
+      return reactions;
+    }
+  }
+  throw new HttpError(409, "Too many people reacted at once. Try again");
+}
+
+// Returns a new reactions list: [{ emoji, userIds }], without emojis that nobody uses any more.
+function withToggled(reactions, emoji, userId) {
+  const list = reactions.map((item) => ({ emoji: item.emoji, userIds: item.userIds.map(String) }));
+  const existing = list.find((item) => item.emoji === emoji);
+
+  if (!existing) {
+    if (list.length >= MAX_REACTIONS) {
+      throw new HttpError(400, `A message can have at most ${MAX_REACTIONS} different reactions`);
+    }
+    return [...list, { emoji, userIds: [userId] }];
+  }
+
+  if (existing.userIds.includes(userId)) {
+    existing.userIds = existing.userIds.filter((id) => id !== userId);
+  } else {
+    existing.userIds.push(userId);
+  }
+  return list.filter((item) => item.userIds.length > 0);
+}
+
+// A message needs text or at least one file.
+function checkText(text, attachments) {
+  const cleanText = asText(text).trim();
+  if (!cleanText && attachments.length === 0) throw new HttpError(400, "Write a message first");
+  if (cleanText.length > MAX_TEXT) {
+    throw new HttpError(400, `Messages can have at most ${MAX_TEXT} characters`);
+  }
+  return cleanText;
 }
 
 // Keeps only the known fields. Throws a 400 if anything looks wrong.

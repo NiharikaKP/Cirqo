@@ -1,6 +1,7 @@
 import { describeError } from "../middleware/errors.js";
 import { getChannel, getJoinedChannel } from "../services/access.js";
-import { createMessage } from "../services/messages.js";
+import { markRead } from "../services/channels.js";
+import { createMessage, deleteMessage, editMessage, toggleReaction } from "../services/messages.js";
 import { rooms } from "../services/realtime.js";
 import { asId } from "../utils/validate.js";
 
@@ -23,6 +24,18 @@ export function registerChatHandlers(socket) {
     const message = await createMessage({ sender: user, channelId, text, attachments, parentId });
     return { message };
   });
+
+  on(socket, "message:edit", async ({ messageId, text }) => {
+    return { message: await editMessage({ user, messageId, text }) };
+  });
+
+  on(socket, "message:delete", ({ messageId }) => deleteMessage({ user, messageId }));
+
+  on(socket, "reaction:toggle", async ({ messageId, emoji }) => {
+    return { reactions: await toggleReaction({ user, messageId, emoji }) };
+  });
+
+  on(socket, "channel:read", ({ channelId }) => markRead(channelId, userId));
 
   on(socket, "typing:start", (payload) => sendTyping(payload, true));
   on(socket, "typing:stop", (payload) => sendTyping(payload, false));

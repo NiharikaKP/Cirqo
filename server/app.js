@@ -4,6 +4,7 @@ import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
 import channelRoutes from "./routes/channelRoutes.js";
+import dmRoutes from "./routes/dmRoutes.js";
 import presenceRoutes from "./routes/presenceRoutes.js";
 import workspaceRoutes from "./routes/workspaceRoutes.js";
 
@@ -22,6 +23,7 @@ app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/channels", channelRoutes);
+app.use("/api/dms", dmRoutes);
 app.use("/api/presence", presenceRoutes);
 
 // These two must stay last.

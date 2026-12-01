@@ -131,7 +131,15 @@ export async function createChannel(req, res) {
     throw err;
   }
 
-  res.status(201).json(await toChannelView(channel, req.userId));
+  const view = await toChannelView(channel, req.userId);
+  const myRoom = rooms.user(req.userId);
+  emitTo(myRoom, "channel:new", view); // my other tabs
+  if (type === "public") {
+    // The others are not members yet, so they get the channel as they see it.
+    const othersView = { ...view, isMember: false, lastReadAt: null };
+    emitTo(rooms.workspace(workspace._id), "channel:new", othersView, myRoom);
+  }
+  res.status(201).json(view);
 }
 
 // "Project Ideas!" → "project-ideas"

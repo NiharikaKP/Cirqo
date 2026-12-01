@@ -1,6 +1,7 @@
 // Permission checks shared by REST controllers and socket handlers.
 // Each function returns the document, or throws an HttpError if the user may not see it.
 import Channel from "../models/Channel.js";
+import Message from "../models/Message.js";
 import Workspace from "../models/Workspace.js";
 import HttpError from "../utils/HttpError.js";
 import { asId } from "../utils/validate.js";
@@ -37,4 +38,15 @@ export async function getJoinedChannel(channelId, userId) {
   const channel = await getChannel(channelId, userId);
   if (!findMember(channel, userId)) throw new HttpError(403, "Join this channel first");
   return channel;
+}
+
+// For editing, deleting and reacting: the message still exists and you are in its channel.
+export async function getMessage(messageId, userId) {
+  const message = await Message.findById(asId(messageId, "message"));
+  if (!message) throw new HttpError(404, "Message not found");
+
+  // Access before "was deleted": outsiders learn nothing about the message.
+  await getJoinedChannel(message.channelId.toString(), userId);
+  if (message.deletedAt) throw new HttpError(404, "This message was deleted");
+  return message;
 }

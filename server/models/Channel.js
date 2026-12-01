@@ -25,4 +25,7 @@ channelSchema.index(
   { unique: true, partialFilterExpression: { name: { $gt: "" } } }
 );
 
+// Makes "all DMs and private channels of this user" fast.
+channelSchema.index({ "members.userId": 1 });
+
 export default mongoose.model("Channel", channelSchema);
