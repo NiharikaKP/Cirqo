@@ -96,11 +96,13 @@ cirqo/
 │   │   ├── store/          # Zustand stores (auth, chat)
 │   │   └── lib/            # api.js, socket.js, upload.js
 │   └── vercel.json
-├── server/                 # Node + Express + Socket.IO API
-│   ├── config/             # MongoDB connection
+├── server/                 # Node + Express + Socket.IO API (routes → controllers → models)
+│   ├── config/             # env loading, MongoDB connection
+│   ├── routes/             # maps each URL + middleware to a controller function
+│   ├── controllers/        # validation and logic for each route
 │   ├── models/             # User, Workspace, Channel, Message
-│   ├── middleware/         # requireAuth, membership checks
-│   ├── routes/             # auth, workspaces, channels, messages, dms, ai, search
+│   ├── middleware/         # requireAuth, CORS, rate limits, errors
+│   ├── utils/              # HttpError, JWT helpers
 │   ├── sockets/            # all real-time events
 │   ├── services/           # ai.js — calls the AI service
 │   └── scripts/            # seed.js, backfillEmbeddings.js
@@ -116,7 +118,7 @@ cirqo/
 ## Getting started
 
 ### Prerequisites
-- Node.js 20 LTS or newer
+- Node.js 20.12 or newer
 - Python 3.11 or newer
 - Git
 - Free accounts on [MongoDB Atlas](https://cloud.mongodb.com), [Cloudinary](https://cloudinary.com) and [Google AI Studio](https://aistudio.google.com) (for a Gemini API key)
@@ -155,6 +157,14 @@ npm install
 npm run dev
 ```
 App: http://localhost:5173
+
+After the first setup, run all three together in three terminals:
+
+| Terminal | Folder | Command |
+|---|---|---|
+| AI service | `ai` | `.venv\Scripts\python -m uvicorn main:app --reload --port 8000` (Mac/Linux: `.venv/bin/python -m uvicorn main:app --reload --port 8000`) |
+| Backend | `server` | `npm run dev` |
+| Frontend | `client` | `npm run dev` |
 
 ### 5. Demo data (optional)
 ```bash
@@ -196,7 +206,7 @@ Never commit `.env` files. They are listed in `.gitignore`.
 |---|---|---|
 | `GEMINI_API_KEY` | from AI Studio | Gemini access |
 | `INTERNAL_KEY` | same value as `AI_KEY` | Only the backend may call the AI service |
-| `CHAT_MODEL` | `gemini-2.5-flash` | Model for summaries |
+| `CHAT_MODEL` | `gemini-3.5-flash-lite` | Model for summaries |
 | `EMBED_MODEL` | `gemini-embedding-001` | Model for embeddings |
 
 **`client/.env`**

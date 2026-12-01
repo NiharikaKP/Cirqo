@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* Theme: Midnight screens with Aurora accents.
+   Each token becomes a Tailwind class, e.g. --color-accent → bg-accent, text-accent.
+   One job per accent color:
+     accent (teal)  = actions, links, selected items
+     ai (violet)    = AI features such as Catch me up
+     unread (amber) = something new for you: unread counts, mentions */
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-display: "Gabarito", system-ui, sans-serif;
+
+  /* Surfaces, darkest to lightest */
+  --color-rail: #0a0d13; /* workspace rail, user bar */
+  --color-side: #10141c; /* channel sidebar, login page */
+  --color-panel: #171d28; /* chat */
+  --color-raised: #202837; /* inputs, hovered rows */
+  --color-line: #39455a; /* borders */
+
+  /* Text */
+  --color-ink: #e8ecf4;
+  --color-ink-soft: #9aa6ba;
+
+  /* Accents. "on-" is the text color to use on top of that accent. */
+  --color-accent: #4fd8c0;
+  --color-accent-hover: #7ee8d5;
+  --color-on-accent: #06211d;
+  --color-selected: #163a3c; /* selected channel: dark teal */
+  --color-ai: #b09cff;
+  --color-on-ai: #1a1038;
+  --color-unread: #ffb454;
+  --color-on-unread: #2a1a02;
+  --color-danger: #ff9a93;
+  --color-online: #5ddb8f;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    color-scheme: dark; /* dark scrollbars and browser controls */
+  }
+
+  body {
+    background: var(--color-side);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Browsers paint autofilled inputs pale yellow or blue. Keep them dark. */
+  input:autofill {
+    box-shadow: inset 0 0 0 100px var(--color-raised);
+    -webkit-text-fill-color: var(--color-ink);
+  }
+}
+
+/* Northern lights behind the login preview: teal and violet glows over midnight. */
+.aurora {
+  background:
+    radial-gradient(60% 45% at 20% 0%, rgb(79 216 192 / 0.38), transparent 70%),
+    radial-gradient(65% 55% at 85% 12%, rgb(140 110 255 / 0.42), transparent 72%),
+    radial-gradient(80% 35% at 55% 100%, rgb(79 216 192 / 0.14), transparent 70%),
+    var(--color-rail);
+}
+
+/* The logo ring draws itself once when a login or register page opens. */
+@keyframes draw-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+.draw-ring {
+  stroke-dasharray: 100;
+  animation: draw-ring 900ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

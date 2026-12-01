@@ -1,0 +1,26 @@
+import rateLimit from "express-rate-limit";
+
+// Builds the function that answers when a client goes over the limit.
+function tooMany(message) {
+  return (req, res) => res.status(429).json({ error: message });
+}
+
+// Every /api route: stops one client from flooding the server.
+export const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 300,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: tooMany("Too many requests. Please try again in a minute"),
+});
+
+// Login and register: slows down password guessing. Only failed attempts count,
+// so many students behind one college IP can still log in normally.
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: tooMany("Too many failed attempts. Please try again in 15 minutes"),
+});
