@@ -118,7 +118,7 @@ cirqo/
 ## Getting started
 
 ### Prerequisites
-- Node.js 20.12 or newer
+- Node.js 22.12 or newer (developed on Node 26 LTS)
 - Python 3.11 or newer
 - Git
 - Free accounts on [MongoDB Atlas](https://cloud.mongodb.com), [Cloudinary](https://cloudinary.com) and [Google AI Studio](https://aistudio.google.com) (for a Gemini API key)
