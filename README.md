@@ -330,13 +330,6 @@ Workspace: **JECRC Dev Club**, with channels `#general`, `#frontend`, `#backend`
 
 ---
 
-## Team
-
-| Name | Role |
-|---|---|
-| `Niharika Sharma` | AI, cloud & deployment — FastAPI service, Gemini summaries, embeddings & vector search, infrastructure |
-| `Ayushi Choudhary` | Frontend — React UI, real-time client, UX |
-| `Gunjan Kushwaha` | Backend — Express API, MongoDB models, auth, Socket.IO server |
 
 
 ## License
