@@ -7,6 +7,8 @@ import { useAuthStore } from "../store/authStore";
 export default function RegisterPage() {
   const register = useAuthStore((state) => state.register);
   const location = useLocation();
+  // The user clicked an invite link while logged out.
+  const isInvited = location.state?.from?.startsWith("/join/");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,8 +27,12 @@ export default function RegisterPage() {
     }
   }
 
+  const subtitle = isInvited
+    ? "Create an account to open your invite."
+    : "For your club, your project group, your team.";
+
   return (
-    <AuthLayout title="Create your account" subtitle="For your club, your project group, your team.">
+    <AuthLayout title="Create your account" subtitle={subtitle}>
       <form onSubmit={handleSubmit} className="space-y-5">
         <TextField
           label="Full name"

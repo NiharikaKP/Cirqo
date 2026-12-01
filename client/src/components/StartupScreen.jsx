@@ -1,10 +1,7 @@
 import Logo from "./Logo";
-import { useAuthStore } from "../store/authStore";
 
-// Shown while the saved login is being checked, or when the server can't be reached.
-export default function StartupScreen({ offline }) {
-  const init = useAuthStore((state) => state.init);
-
+// Shown while the saved login is being checked and the workspaces load, or when the server can't be reached.
+export default function StartupScreen({ offline, onRetry }) {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-5 px-6 text-center">
       <Logo size={48} animated={!offline} />
@@ -15,7 +12,7 @@ export default function StartupScreen({ offline }) {
           </p>
           <button
             type="button"
-            onClick={init}
+            onClick={onRetry}
             className="rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent hover:bg-accent-hover"
           >
             Try again

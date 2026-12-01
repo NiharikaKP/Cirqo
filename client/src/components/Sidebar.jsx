@@ -1,98 +1,105 @@
-import Avatar from "./Avatar";
+import { NavLink } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
+import { useWorkspaceStore } from "../store/workspaceStore";
+import Avatar from "./Avatar";
+import { IconButton } from "./Button";
+import { ChannelIcon, InviteIcon, LogoutIcon, PlusIcon, SearchIcon } from "./icons";
+import OnlineDot from "./OnlineDot";
 
-// Second column: workspace name, channels, direct messages and the logged-in user.
-export default function Sidebar({ workspace, channels, directMessages, activeId, onSelect }) {
+// Second column: workspace name, channels, members and the logged-in user.
+export default function Sidebar({ workspace, channelId, onNavigate, onInvite, onBrowse, onCreateChannel }) {
+  const channels = useWorkspaceStore((state) => state.channels);
+  // Joined channels, plus the one we are only looking at.
+  const visible = channels.filter((channel) => channel.isMember || channel._id === channelId);
+
   return (
     <div className="flex w-64 shrink-0 flex-col bg-side">
-      <h1 className="truncate px-5 py-4 text-xl font-semibold">{workspace.name}</h1>
+      <div className="flex items-center gap-1 py-3 pr-2 pl-5">
+        <h1 title={workspace.name} className="min-w-0 flex-1 truncate text-xl font-semibold">
+          {workspace.name}
+        </h1>
+        <IconButton label="Invite people" onClick={onInvite}>
+          <InviteIcon />
+        </IconButton>
+      </div>
 
-      <nav aria-label="Channels and direct messages" className="flex-1 overflow-y-auto px-2 pb-4">
-        <Section title="Channels">
-          {channels.map((channel) => (
-            <Row
-              key={channel._id}
-              icon={channel.type === "private" ? <LockIcon /> : "#"}
-              label={channel.name}
-              unread={channel.unreadCount}
-              active={channel._id === activeId}
-              onClick={() => onSelect(channel._id)}
-            />
-          ))}
-        </Section>
+      <div className="flex-1 overflow-y-auto px-2 pb-4">
+        <nav aria-label="Channels">
+          <div className="flex items-center pl-3">
+            <h2 className="flex-1 text-sm font-medium text-ink-soft">Channels</h2>
+            <IconButton label="Browse channels" onClick={onBrowse}>
+              <SearchIcon size={16} />
+            </IconButton>
+            <IconButton label="Create a channel" onClick={onCreateChannel}>
+              <PlusIcon size={16} />
+            </IconButton>
+          </div>
+          <ul>
+            {visible.map((channel) => (
+              <ChannelRow key={channel._id} channel={channel} onClick={onNavigate} />
+            ))}
+          </ul>
+        </nav>
 
-        <Section title="Direct messages">
-          {directMessages.map((dm) => (
-            <Row
-              key={dm._id}
-              icon={<OnlineDot online={dm.online} />}
-              label={dm.name}
-              unread={dm.unreadCount}
-              active={dm._id === activeId}
-              onClick={() => onSelect(dm._id)}
-            />
-          ))}
-        </Section>
-      </nav>
+        <MemberList />
+      </div>
 
       <UserBar />
     </div>
   );
 }
 
-function Section({ title, children }) {
-  return (
-    <section className="mt-3">
-      <h2 className="px-3 pb-1 text-sm font-medium text-ink-soft">{title}</h2>
-      <ul>{children}</ul>
-    </section>
-  );
-}
-
-function Row({ icon, label, unread, active, onClick }) {
-  let style = "text-ink-soft hover:bg-raised hover:text-ink";
-  if (active) style = "bg-selected text-on-selected";
-  else if (unread > 0) style = "font-semibold text-ink hover:bg-raised";
-
+function ChannelRow({ channel, onClick }) {
   return (
     <li>
-      <button
-        type="button"
-        aria-current={active ? "true" : undefined}
+      <NavLink
+        to={`/w/${channel.workspaceId}/${channel._id}`}
         onClick={onClick}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left ${style}`}
+        className={({ isActive }) =>
+          `flex items-center gap-2.5 rounded-lg px-3 py-1.5 ${
+            isActive ? "bg-selected text-on-selected" : "text-ink-soft hover:bg-raised hover:text-ink"
+          } ${channel.isMember ? "" : "italic"}`
+        }
       >
-        <span className="flex w-4 shrink-0 justify-center">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {unread > 0 ? (
-          <span className="min-w-6 rounded-full bg-unread px-1.5 text-center text-sm font-semibold text-on-unread">
-            {unread > 99 ? "99+" : unread}
-            <span className="sr-only"> unread</span>
-          </span>
-        ) : null}
-      </button>
+        <span className="flex w-4 shrink-0 justify-center">
+          <ChannelIcon type={channel.type} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+      </NavLink>
     </li>
   );
 }
 
-function OnlineDot({ online }) {
-  return (
-    <>
-      <span className={`size-2.5 rounded-full ${online ? "bg-online" : "border-2 border-ink-soft/60"}`} />
-      <span className="sr-only">{online ? "Online" : "Offline"}</span>
-    </>
-  );
-}
+function MemberList() {
+  const members = useWorkspaceStore((state) => state.members);
+  const onlineIds = useWorkspaceStore((state) => state.onlineIds);
+  const myId = useAuthStore((state) => state.user?._id);
 
-function LockIcon() {
+  // Online people first, then by name.
+  const online = new Set(onlineIds);
+  const sorted = [...members].sort(
+    (a, b) => online.has(b._id) - online.has(a._id) || a.name.localeCompare(b.name)
+  );
+
   return (
-    <>
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-        <rect x="2.5" y="7" width="11" height="7.5" rx="2" />
-        <path d="M5 7V5a3 3 0 0 1 6 0v2" />
-      </svg>
-      <span className="sr-only">Private</span>
-    </>
+    <section className="mt-4">
+      <h2 className="px-3 pb-1 text-sm font-medium text-ink-soft">Members ({members.length})</h2>
+      <ul>
+        {sorted.map((member) => (
+          <li
+            key={member._id}
+            title={member.email}
+            className={`flex items-center gap-2.5 px-3 py-1.5 ${online.has(member._id) ? "" : "text-ink-soft"}`}
+          >
+            <span className="flex w-4 shrink-0 justify-center">
+              <OnlineDot online={online.has(member._id)} />
+            </span>
+            <span className="min-w-0 truncate">{member.name}</span>
+            {member._id === myId ? <span className="text-sm text-ink-soft">you</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -107,17 +114,9 @@ function UserBar() {
         <p className="truncate font-semibold">{user?.name}</p>
         <p className="truncate text-sm text-ink-soft">{user?.email}</p>
       </div>
-      <button
-        type="button"
-        title="Log out"
-        aria-label="Log out"
-        onClick={logout}
-        className="-mr-2 shrink-0 rounded-lg p-2 text-ink-soft hover:bg-raised hover:text-ink"
-      >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 2.5H4a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 4 15.5h3M11.5 12.5 15 9l-3.5-3.5M15 9H7" />
-        </svg>
-      </button>
+      <IconButton label="Log out" onClick={logout} className="-mr-2">
+        <LogoutIcon />
+      </IconButton>
     </div>
   );
 }

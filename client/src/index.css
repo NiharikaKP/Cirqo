@@ -67,9 +67,11 @@
     height: 100%;
   }
 
-  /* Tells the browser to draw scrollbars and form controls in the same mode. */
+  /* Tells the browser to draw form controls in the same mode. Scrollbars use our own color. */
   html {
     color-scheme: dark;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
   }
 
   html[data-theme="light"] {
@@ -122,6 +124,38 @@
 .draw-ring {
   stroke-dasharray: 100;
   animation: draw-ring 900ms ease-out;
+}
+
+/* Pressing a button makes it a little smaller, so the click is felt right away. */
+.press {
+  transition: scale 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.press:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* Phone menu: slides in. */
+.drawer {
+  transition:
+    translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 200ms;
+}
+
+/* Modals fade in and grow slightly. @starting-style = what they look like before they open. */
+.modal[open] {
+  transition:
+    opacity 180ms ease-out,
+    scale 180ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {

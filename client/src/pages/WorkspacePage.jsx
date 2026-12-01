@@ -1,42 +1,58 @@
-import { useState } from "react";
-import WorkspaceRail from "../components/WorkspaceRail";
-import Sidebar from "../components/Sidebar";
+import { useEffect, useState } from "react";
+import { Navigate, useParams } from "react-router-dom";
+import BrowseChannelsModal from "../components/BrowseChannelsModal";
+import Button from "../components/Button";
 import ChatHeader from "../components/ChatHeader";
-import MessageList from "../components/MessageList";
-import Composer from "../components/Composer";
-import { channels, directMessages, messages, workspaces } from "../lib/placeholder";
+import ChatPane from "../components/ChatPane";
+import CreateChannelModal from "../components/CreateChannelModal";
+import InviteModal from "../components/InviteModal";
+import Modal from "../components/Modal";
+import Sidebar from "../components/Sidebar";
+import WorkspaceForms from "../components/WorkspaceForms";
+import WorkspaceRail from "../components/WorkspaceRail";
+import { useWorkspaceStore } from "../store/workspaceStore";
 
 // The main screen: workspace rail | channel sidebar | chat.
 export default function WorkspacePage() {
-  const [workspaceId, setWorkspaceId] = useState(workspaces[0]._id);
-  const [chatId, setChatId] = useState(channels[0]._id);
+  const { workspaceId, channelId } = useParams();
+  const workspace = useWorkspaceStore((state) => state.workspaces.find((item) => item._id === workspaceId));
+  const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on small screens
+  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "workspace" | null
 
-  const workspace = workspaces.find((item) => item._id === workspaceId);
-  const channel = channels.find((item) => item._id === chatId);
-  const dm = directMessages.find((item) => item._id === chatId);
-  const title = channel ? `#${channel.name}` : dm.name;
+  const isMine = Boolean(workspace);
+  useEffect(() => {
+    if (isMine) openWorkspace(workspaceId);
+  }, [isMine, workspaceId, openWorkspace]);
 
-  function openChat(id) {
-    setChatId(id);
-    setMenuOpen(false);
-  }
+  // A wrong link, or a workspace we don't belong to.
+  if (!workspace) return <Navigate to="/" replace />;
+
+  const openMenu = () => setMenuOpen(true);
+  const closeMenu = () => setMenuOpen(false);
+  const closeModal = () => setModal(null);
+  // On phones the menu would stay in front of the channel we open from the modal.
+  const openModal = (name) => {
+    closeMenu();
+    setModal(name);
+  };
 
   return (
     <div className="flex h-full overflow-hidden">
       {/* Phones: slides over the chat. Larger screens: always visible. */}
       <div
-        className={`fixed inset-y-0 left-0 z-20 flex transition-transform duration-200 md:visible md:static md:translate-x-0 ${
+        className={`drawer fixed inset-y-0 left-0 z-20 flex md:visible md:static md:translate-x-0 ${
           menuOpen ? "visible translate-x-0" : "invisible -translate-x-full"
         }`}
       >
-        <WorkspaceRail workspaces={workspaces} activeId={workspaceId} onSelect={setWorkspaceId} />
+        <WorkspaceRail onAdd={() => openModal("workspace")} />
         <Sidebar
           workspace={workspace}
-          channels={channels}
-          directMessages={directMessages}
-          activeId={chatId}
-          onSelect={openChat}
+          channelId={channelId}
+          onNavigate={closeMenu}
+          onInvite={() => openModal("invite")}
+          onBrowse={() => openModal("browse")}
+          onCreateChannel={() => openModal("createChannel")}
         />
       </div>
 
@@ -44,19 +60,60 @@ export default function WorkspacePage() {
         <button
           type="button"
           aria-label="Close menu"
-          onClick={() => setMenuOpen(false)}
+          onClick={closeMenu}
           className="fixed inset-0 z-10 bg-black/60 md:hidden"
         />
       ) : null}
 
       <main className="flex min-w-0 flex-1 flex-col bg-panel">
-        <ChatHeader title={title} onOpenMenu={() => setMenuOpen(true)} />
-        <p className="bg-raised px-5 py-2 text-sm text-ink-soft">
-          This is a sample conversation. Real channels and messages arrive in Phase 2.
-        </p>
-        <MessageList messages={messages[chatId]} title={title} />
-        <Composer title={title} />
+        <Chat
+          workspaceId={workspaceId}
+          channelId={channelId}
+          onOpenMenu={openMenu}
+          onInvite={() => openModal("invite")}
+        />
       </main>
+
+      {modal === "invite" ? <InviteModal workspace={workspace} onClose={closeModal} /> : null}
+      {modal === "browse" ? (
+        <BrowseChannelsModal onClose={closeModal} onCreate={() => setModal("createChannel")} />
+      ) : null}
+      {modal === "createChannel" ? <CreateChannelModal onClose={closeModal} /> : null}
+      {modal === "workspace" ? (
+        <Modal title="Add a workspace" onClose={closeModal}>
+          <WorkspaceForms onDone={closeModal} />
+        </Modal>
+      ) : null}
     </div>
   );
+}
+
+// Right side: the open channel, or what to show while there is none.
+function Chat({ workspaceId, channelId, onOpenMenu, onInvite }) {
+  // Right after switching workspace, the store still holds the previous one.
+  const loadedId = useWorkspaceStore((state) => state.workspaceId);
+  const status = useWorkspaceStore((state) => state.status);
+  const error = useWorkspaceStore((state) => state.error);
+  const channels = useWorkspaceStore((state) => state.channels);
+  const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
+
+  if (loadedId !== workspaceId || status === "loading") return <ChatHeader onOpenMenu={onOpenMenu} />;
+
+  if (status === "error") {
+    return (
+      <div className="m-auto flex flex-col items-center gap-4 px-5 text-center">
+        <p className="text-ink-soft">{error}</p>
+        <Button onClick={() => openWorkspace(workspaceId)}>Try again</Button>
+      </div>
+    );
+  }
+
+  const channel = channels.find((item) => item._id === channelId);
+  // No channel in the link, or one we can't see: open general. Every workspace has it.
+  if (!channel) {
+    const general = channels.find((item) => item.name === "general");
+    return <Navigate to={`/w/${workspaceId}/${general._id}`} replace />;
+  }
+
+  return <ChatPane key={channel._id} channel={channel} onOpenMenu={onOpenMenu} onInvite={onInvite} />;
 }

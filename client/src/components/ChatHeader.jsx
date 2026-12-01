@@ -1,18 +1,27 @@
+import Button, { IconButton } from "./Button";
+import { ChannelIcon, MenuIcon } from "./icons";
+
 // Top bar of the chat. The menu button only shows on small screens.
-export default function ChatHeader({ title, onOpenMenu }) {
+// channel is missing while the workspace is still loading.
+export default function ChatHeader({ channel, onOpenMenu, onLeave }) {
+  const canLeave = channel?.isMember && channel.name !== "general";
+
   return (
-    <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-      <button
-        type="button"
-        aria-label="Open menu"
-        onClick={onOpenMenu}
-        className="-ml-2 rounded-lg p-2 hover:bg-raised md:hidden"
-      >
-        <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <path d="M3 5h14M3 10h14M3 15h14" />
-        </svg>
-      </button>
-      <h2 className="truncate text-xl font-semibold">{title}</h2>
+    <header className="flex min-h-16 items-center gap-3 border-b border-line px-5 py-2">
+      <IconButton label="Open menu" onClick={onOpenMenu} className="-ml-2 md:hidden">
+        <MenuIcon size={20} />
+      </IconButton>
+      {channel ? (
+        <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-xl font-semibold">
+          <ChannelIcon type={channel.type} size={17} />
+          <span className="truncate">{channel.name}</span>
+        </h2>
+      ) : null}
+      {canLeave ? (
+        <Button variant="quiet" onClick={onLeave} aria-label={`Leave ${channel.name}`}>
+          Leave
+        </Button>
+      ) : null}
     </header>
   );
 }
