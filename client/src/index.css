@@ -142,6 +142,57 @@
     visibility 200ms;
 }
 
+/* The toolbar of a message. visibility (and not opacity) also takes its buttons out of the Tab order
+   while they are hidden. Shown on mouse over, on a message selected with the keyboard, and while one
+   of its own buttons has the keyboard focus. */
+.message-tools {
+  visibility: hidden;
+}
+
+.message:focus-visible > .message-tools,
+.message-tools:has(:focus-visible),
+.message-tools[data-open] {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .message:hover > .message-tools {
+    visibility: visible;
+  }
+}
+
+/* Touch screens have no mouse over: tapping a message focuses it. */
+@media (hover: none) {
+  .message:focus > .message-tools,
+  .message:focus-within > .message-tools {
+    visibility: visible;
+  }
+
+  .message:focus {
+    outline: none;
+  }
+}
+
+.upload-bar {
+  transition: scale 150ms linear;
+}
+
+/* Emoji picker: grows a little out of the button that opened it. */
+.popover[open] {
+  transition:
+    opacity 130ms ease-out,
+    scale 130ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.popover::backdrop {
+  background: transparent;
+}
+
 /* Modals fade in and grow slightly. @starting-style = what they look like before they open. */
 .modal[open] {
   transition:

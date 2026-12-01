@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import api, { getErrorMessage } from "../lib/api";
+import { emit } from "../lib/socket";
 
 const emptyState = {
   workspaces: null, // all my workspaces. null = not loaded yet
@@ -10,6 +11,7 @@ const emptyState = {
   status: "loading", // "loading" | "ready" | "error"
   error: "",
   channels: [],
+  dms: [], // channels of type "dm", with otherUser
   members: [],
   onlineIds: [],
 };
@@ -33,7 +35,7 @@ export const useWorkspaceStore = create((set, get) => ({
 
   // Loads everything the sidebar needs.
   async openWorkspace(workspaceId) {
-    set({ workspaceId, status: "loading", error: "", channels: [], members: [], onlineIds: [] });
+    set({ workspaceId, status: "loading", error: "", channels: [], dms: [], members: [], onlineIds: [] });
     await get().refresh();
   },
 
@@ -43,13 +45,19 @@ export const useWorkspaceStore = create((set, get) => ({
     if (!workspaceId) return;
     get().refreshOnline();
     try {
-      const [channels, members] = await Promise.all([
+      const [channels, dms, members] = await Promise.all([
         api.get(`/workspaces/${workspaceId}/channels`),
+        api.get("/dms", { params: { workspaceId } }),
         api.get(`/workspaces/${workspaceId}/members`),
       ]);
       // The user may have switched workspace while we were waiting.
       if (get().workspaceId !== workspaceId) return;
-      set({ status: "ready", channels: channels.data, members: members.data });
+      set({
+        status: "ready",
+        channels: channels.data,
+        dms: sortDms(dms.data),
+        members: members.data,
+      });
     } catch (error) {
       if (get().workspaceId !== workspaceId) return;
       // A failed refresh in the background must not replace a working screen.
@@ -108,11 +116,61 @@ export const useWorkspaceStore = create((set, get) => ({
     await get().refresh(); // a private channel disappears, a public one becomes "not joined"
   },
 
-  // Adds a channel, or replaces the one we already have. The list stays sorted by name.
+  // Finds the conversation with this person, or starts it.
+  async openDm(userId) {
+    const { data } = await api.post("/dms", { workspaceId: get().workspaceId, userId });
+    get().saveChannel(data);
+    return data;
+  },
+
+  // Private channels only.
+  async addPerson(channelId, userId) {
+    const { data } = await api.post(`/channels/${channelId}/members`, { userId });
+    get().saveChannel(data);
+  },
+
+  // Adds a channel or DM, or replaces the one we already have. The lists stay sorted by name.
   saveChannel(channel) {
+    if (channel.type === "dm") {
+      const otherDms = get().dms.filter((item) => item._id !== channel._id);
+      return set({ dms: sortDms([...otherDms, channel]) });
+    }
     const others = get().channels.filter((item) => item._id !== channel._id);
     const channels = [...others, channel].sort((a, b) => a.name.localeCompare(b.name));
     set({ channels });
+  },
+
+  // Socket event channel:new
+  addChannel(channel) {
+    const { workspaceId, channels, dms, members } = get();
+    // We may know it already, e.g. because we created it in this tab.
+    if ([...channels, ...dms].some((item) => item._id === channel._id)) return;
+
+    // A DM belongs to every workspace that the other person is in, a channel only to its own.
+    const belongsHere =
+      channel.type === "dm"
+        ? members.some((member) => member._id === channel.otherUser._id)
+        : channel.workspaceId === workspaceId;
+    if (belongsHere) get().saveChannel(channel);
+  },
+
+  // Socket event unread:update
+  addUnread(channelId) {
+    get().setUnread(channelId, (count) => count + 1);
+  },
+
+  // Tells the server that I have read everything in this channel.
+  markRead(channelId) {
+    // First here, then on the server: a message that arrives in between must count as unread.
+    get().setUnread(channelId, () => 0);
+    // Without a connection it stays unread on the server, and reconnecting loads the real count.
+    emit("channel:read", { channelId }).catch(() => {});
+  },
+
+  setUnread(channelId, change) {
+    const update = (item) =>
+      item._id === channelId && item.isMember ? { ...item, unreadCount: change(item.unreadCount) } : item;
+    set({ channels: get().channels.map(update), dms: get().dms.map(update) });
   },
 
   // Socket event presence:update
@@ -124,3 +182,7 @@ export const useWorkspaceStore = create((set, get) => ({
     if (online && !get().members.some((member) => member._id === userId)) get().refresh();
   },
 }));
+
+function sortDms(dms) {
+  return [...dms].sort((a, b) => a.otherUser.name.localeCompare(b.otherUser.name));
+}

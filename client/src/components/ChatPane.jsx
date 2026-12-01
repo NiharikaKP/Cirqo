@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
+import { useMarkRead } from "../hooks/useMarkRead";
 import { getErrorMessage } from "../lib/api";
 import { useChatStore } from "../store/chatStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
+import AddPeopleModal from "./AddPeopleModal";
 import Button from "./Button";
 import ChatHeader from "./ChatHeader";
 import Composer from "./Composer";
@@ -19,6 +21,8 @@ export default function ChatPane({ channel, onOpenMenu, onInvite }) {
   const leaveChannel = useWorkspaceStore((state) => state.leaveChannel);
   const navigate = useNavigate();
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [addPeople, setAddPeople] = useState(false);
+  useMarkRead(channel);
 
   useEffect(() => {
     openChannel(channel._id);
@@ -45,7 +49,12 @@ export default function ChatPane({ channel, onOpenMenu, onInvite }) {
 
   return (
     <>
-      <ChatHeader channel={channel} onOpenMenu={onOpenMenu} onLeave={handleLeave} />
+      <ChatHeader
+        channel={channel}
+        onOpenMenu={onOpenMenu}
+        onLeave={handleLeave}
+        onAddPeople={() => setAddPeople(true)}
+      />
       <MessageList channel={channel} onInvite={onInvite} />
       <TypingIndicator />
       {channel.isMember ? <Composer channel={channel} /> : <JoinBar channel={channel} />}
@@ -53,6 +62,7 @@ export default function ChatPane({ channel, onOpenMenu, onInvite }) {
       {confirmLeave ? (
         <LeaveModal channel={channel} onLeave={leave} onClose={() => setConfirmLeave(false)} />
       ) : null}
+      {addPeople ? <AddPeopleModal channel={channel} onClose={() => setAddPeople(false)} /> : null}
     </>
   );
 }
@@ -97,7 +107,7 @@ function LeaveModal({ channel, onLeave, onClose }) {
 
   return (
     <Modal title={`Leave ${channel.name}?`} onClose={onClose}>
-      <p className="mb-5 text-ink-soft">This channel is private. You can't come back on your own.</p>
+      <p className="mb-5 text-ink-soft">This channel is private. You can only come back if a member adds you.</p>
       <FormError message={error} />
       <div className="mt-5 flex justify-end gap-3">
         <Button variant="quiet" data-autofocus onClick={onClose}>

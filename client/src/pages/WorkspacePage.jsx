@@ -7,9 +7,12 @@ import ChatPane from "../components/ChatPane";
 import CreateChannelModal from "../components/CreateChannelModal";
 import InviteModal from "../components/InviteModal";
 import Modal from "../components/Modal";
+import NewDmModal from "../components/NewDmModal";
 import Sidebar from "../components/Sidebar";
 import WorkspaceForms from "../components/WorkspaceForms";
 import WorkspaceRail from "../components/WorkspaceRail";
+import { useRefreshOnReturn } from "../hooks/useRefreshOnReturn";
+import { useTabTitle } from "../hooks/useTabTitle";
 import { useWorkspaceStore } from "../store/workspaceStore";
 
 // The main screen: workspace rail | channel sidebar | chat.
@@ -18,7 +21,10 @@ export default function WorkspacePage() {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((item) => item._id === workspaceId));
   const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on small screens
-  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "workspace" | null
+  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "newDm" | "workspace" | null
+
+  useTabTitle(channelId);
+  useRefreshOnReturn();
 
   const isMine = Boolean(workspace);
   useEffect(() => {
@@ -53,6 +59,7 @@ export default function WorkspacePage() {
           onInvite={() => openModal("invite")}
           onBrowse={() => openModal("browse")}
           onCreateChannel={() => openModal("createChannel")}
+          onNewDm={() => openModal("newDm")}
         />
       </div>
 
@@ -65,7 +72,7 @@ export default function WorkspacePage() {
         />
       ) : null}
 
-      <main className="flex min-w-0 flex-1 flex-col bg-panel">
+      <main className="relative flex min-w-0 flex-1 flex-col bg-panel">
         <Chat
           workspaceId={workspaceId}
           channelId={channelId}
@@ -79,6 +86,9 @@ export default function WorkspacePage() {
         <BrowseChannelsModal onClose={closeModal} onCreate={() => setModal("createChannel")} />
       ) : null}
       {modal === "createChannel" ? <CreateChannelModal onClose={closeModal} /> : null}
+      {modal === "newDm" ? (
+        <NewDmModal workspaceId={workspaceId} onInvite={() => setModal("invite")} onClose={closeModal} />
+      ) : null}
       {modal === "workspace" ? (
         <Modal title="Add a workspace" onClose={closeModal}>
           <WorkspaceForms onDone={closeModal} />
@@ -95,6 +105,7 @@ function Chat({ workspaceId, channelId, onOpenMenu, onInvite }) {
   const status = useWorkspaceStore((state) => state.status);
   const error = useWorkspaceStore((state) => state.error);
   const channels = useWorkspaceStore((state) => state.channels);
+  const dms = useWorkspaceStore((state) => state.dms);
   const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
 
   if (loadedId !== workspaceId || status === "loading") return <ChatHeader onOpenMenu={onOpenMenu} />;
@@ -108,7 +119,7 @@ function Chat({ workspaceId, channelId, onOpenMenu, onInvite }) {
     );
   }
 
-  const channel = channels.find((item) => item._id === channelId);
+  const channel = [...channels, ...dms].find((item) => item._id === channelId);
   // No channel in the link, or one we can't see: open general. Every workspace has it.
   if (!channel) {
     const general = channels.find((item) => item.name === "general");

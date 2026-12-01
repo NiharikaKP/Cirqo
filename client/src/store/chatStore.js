@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import api, { getErrorMessage } from "../lib/api";
 import { emit } from "../lib/socket";
+import { useAuthStore } from "./authStore";
 
 const PAGE_SIZE = 30;
 const TYPING_EXPIRES = 5000; // if "typing:stop" never arrives, forget about it after this time
@@ -13,6 +14,7 @@ const emptyChat = {
   hasMore: false, // are there older messages on the server?
   olderStatus: "idle", // "idle" | "loading" | "error"
   typing: {}, // { userId: name } of people typing in this channel
+  editingId: null, // the message I am editing
 };
 
 const typingTimers = new Map(); // userId → timer that removes them from `typing`
@@ -95,8 +97,8 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
-  async sendMessage(channelId, text) {
-    const { message } = await emit("message:send", { channelId, text, attachments: [] });
+  async sendMessage(channelId, text, attachments) {
+    const { message } = await emit("message:send", { channelId, text, attachments });
     // We also receive our own message:new. addMessage ignores whichever comes second.
     get().addMessage(message);
   },
@@ -107,6 +109,63 @@ export const useChatStore = create((set, get) => ({
     if (channelId !== get().channelId || parentId) return;
     set({ messages: merge(get().messages, [message]) });
     get().setTyping({ channelId, userId: senderId._id, typing: false }); // they just sent it
+  },
+
+  setEditing: (editingId) => set({ editingId }),
+
+  // Arrow up in an empty composer: edit my newest message.
+  editLast() {
+    const myId = useAuthStore.getState().user?._id;
+    const last = get().messages.findLast((item) => item.senderId?._id === myId && !item.deletedAt);
+    if (last) set({ editingId: last._id });
+  },
+
+  async editMessage(messageId, text) {
+    const { message } = await emit("message:edit", { messageId, text });
+    get().updateMessage(message);
+  },
+
+  async deleteMessage(messageId) {
+    await emit("message:delete", { messageId });
+    get().removeMessage({ messageId });
+  },
+
+  // Shows my reaction right away and takes it back if the server refuses it.
+  async toggleReaction(message, emoji) {
+    const messageId = message._id;
+    const before = message.reactions;
+    const expected = withToggled(before, emoji, useAuthStore.getState().user?._id);
+    get().setReactions({ messageId, reactions: expected });
+    try {
+      await emit("reaction:toggle", { messageId, emoji });
+    } catch (error) {
+      // Only if nothing newer from the server has replaced it in the meantime.
+      const current = get().messages.find((item) => item._id === messageId);
+      if (current?.reactions === expected) get().setReactions({ messageId, reactions: before });
+      throw error;
+    }
+  },
+
+  // Socket event message:updated. We only have the messages of the open channel.
+  updateMessage(message) {
+    get().patchMessage(message._id, message);
+  },
+
+  // Socket event message:deleted
+  removeMessage({ messageId }) {
+    get().patchMessage(messageId, { text: "", attachments: [], deletedAt: new Date().toISOString() });
+    if (get().editingId === messageId) set({ editingId: null });
+  },
+
+  // Socket event reaction:updated
+  setReactions({ messageId, reactions }) {
+    get().patchMessage(messageId, { reactions });
+  },
+
+  // Only the changed message becomes a new object, so only that one is rendered again.
+  patchMessage(messageId, changes) {
+    const messages = get().messages.map((item) => (item._id === messageId ? { ...item, ...changes } : item));
+    set({ messages });
   },
 
   // Socket event typing:update
@@ -134,10 +193,28 @@ async function fetchMessages(channelId, before) {
   return data;
 }
 
-// Puts two lists together without duplicates, oldest first (ids grow over time).
+// Same rule as on the server: add me, or remove me if I'm in, and drop empty emojis.
+function withToggled(reactions, emoji, myId) {
+  if (!reactions.some((item) => item.emoji === emoji)) return [...reactions, { emoji, userIds: [myId] }];
+
+  return reactions
+    .map((item) => {
+      if (item.emoji !== emoji) return item;
+      const others = item.userIds.filter((id) => id !== myId);
+      const wasIn = others.length < item.userIds.length;
+      return { emoji, userIds: wasIn ? others : [...others, myId] };
+    })
+    .filter((item) => item.userIds.length > 0);
+}
+
+// Puts two lists together, oldest first (ids grow over time). If a message is in both,
+// the newer version wins: an edit may arrive live while an older list is still loading.
 function merge(first, second) {
   const byId = new Map();
-  for (const message of [...first, ...second]) byId.set(message._id, message);
+  for (const message of [...first, ...second]) {
+    const known = byId.get(message._id);
+    if (!known || message.updatedAt > known.updatedAt) byId.set(message._id, message);
+  }
   return [...byId.values()].sort((a, b) => (a._id < b._id ? -1 : 1));
 }
 

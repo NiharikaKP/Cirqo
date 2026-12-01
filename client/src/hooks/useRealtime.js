@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { drafts } from "../lib/drafts";
+import { drafts, fileDrafts } from "../lib/drafts";
 import { connectSocket, disconnectSocket } from "../lib/socket";
 import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
@@ -35,6 +35,11 @@ export function useRealtime() {
     });
 
     socket.on("message:new", (message) => useChatStore.getState().addMessage(message));
+    socket.on("message:updated", (message) => useChatStore.getState().updateMessage(message));
+    socket.on("message:deleted", (deleted) => useChatStore.getState().removeMessage(deleted));
+    socket.on("reaction:updated", (update) => useChatStore.getState().setReactions(update));
+    socket.on("channel:new", (channel) => useWorkspaceStore.getState().addChannel(channel));
+    socket.on("unread:update", ({ channelId }) => useWorkspaceStore.getState().addUnread(channelId));
     socket.on("typing:update", (update) => {
       // Our own second tab also sends typing events. Don't show our own name.
       if (update.userId !== useAuthStore.getState().user?._id) useChatStore.getState().setTyping(update);
@@ -48,6 +53,7 @@ export function useRealtime() {
       clearTimeout(retryTimer);
       disconnectSocket();
       drafts.clear();
+      fileDrafts.clear();
       useChatStore.getState().reset();
       useWorkspaceStore.getState().reset();
     };

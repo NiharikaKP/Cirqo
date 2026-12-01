@@ -69,6 +69,37 @@ export const LockIcon = (props) => (
   </Icon>
 );
 
+export const SmileIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="9" r="6.5" />
+    <path d="M6 10.7c.7 1.2 1.7 1.8 3 1.8s2.3-.6 3-1.8M6.8 7v.2M11.2 7v.2" />
+  </Icon>
+);
+
+export const AttachIcon = (props) => (
+  <Icon {...props}>
+    <path d="m15 8.6-5.6 5.6a3.5 3.5 0 0 1-5-5l5.9-5.9a2.3 2.3 0 0 1 3.3 3.3l-5.6 5.6a1.1 1.1 0 0 1-1.6-1.6l5-5" />
+  </Icon>
+);
+
+export const EditIcon = (props) => (
+  <Icon {...props}>
+    <path d="m3 15 .7-3.3L11.8 3.5a1.7 1.7 0 0 1 2.4 0l.3.3a1.7 1.7 0 0 1 0 2.4L6.3 14.3 3 15ZM10.5 5l2.5 2.5" />
+  </Icon>
+);
+
+export const TrashIcon = (props) => (
+  <Icon {...props}>
+    <path d="M3 5h12M6.5 5V3.5A1 1 0 0 1 7.5 2.5h3a1 1 0 0 1 1 1V5M4.5 5l.6 9a1.5 1.5 0 0 0 1.5 1.5h4.8a1.5 1.5 0 0 0 1.5-1.5l.6-9" />
+  </Icon>
+);
+
+export const FileIcon = (props) => (
+  <Icon {...props}>
+    <path d="M10.5 2.5H5.5A1.5 1.5 0 0 0 4 4v10a1.5 1.5 0 0 0 1.5 1.5h7A1.5 1.5 0 0 0 14 14V6l-3.5-3.5ZM10.5 2.5V6H14" />
+  </Icon>
+);
+
 // In front of every channel name: "#" = public, lock = private.
 export function ChannelIcon({ type, size = 15 }) {
   if (type !== "private") return <span aria-hidden="true">#</span>;
