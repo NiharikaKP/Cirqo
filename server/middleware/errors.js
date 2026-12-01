@@ -3,11 +3,8 @@ export function notFound(req, res) {
   res.status(404).json({ error: "Route not found" });
 }
 
-// Express 5 sends every error thrown in a route (sync or async) here.
-// The 4 parameters are required: that is how Express recognises an error handler.
-export function errorHandler(err, req, res, next) {
-  if (res.headersSent) return next(err);
-
+// Picks the status and the sentence to show for any error. Used by REST and by sockets.
+export function describeError(err) {
   let status = err.status || 500;
   let message = err.message;
 
@@ -32,5 +29,14 @@ export function errorHandler(err, req, res, next) {
     message = "Something went wrong on the server";
   }
 
+  return { status, message };
+}
+
+// Express 5 sends every error thrown in a route (sync or async) here.
+// The 4 parameters are required: that is how Express recognises an error handler.
+export function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+
+  const { status, message } = describeError(err);
   res.status(status).json({ error: message });
 }

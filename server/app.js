@@ -3,6 +3,9 @@ import cors from "./middleware/cors.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import authRoutes from "./routes/authRoutes.js";
+import channelRoutes from "./routes/channelRoutes.js";
+import presenceRoutes from "./routes/presenceRoutes.js";
+import workspaceRoutes from "./routes/workspaceRoutes.js";
 
 const app = express();
 
@@ -17,6 +20,9 @@ app.get("/health", (req, res) => res.json({ ok: true }));
 
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
+app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/channels", channelRoutes);
+app.use("/api/presence", presenceRoutes);
 
 // These two must stay last.
 app.use(notFound);

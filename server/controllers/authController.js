@@ -2,15 +2,10 @@ import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import HttpError from "../utils/HttpError.js";
 import { createToken } from "../utils/token.js";
+import { asText } from "../utils/validate.js";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_TAKEN = "An account with this email already exists";
-
-// Anything that is not a string becomes "". This also blocks NoSQL injection
-// such as { "email": { "$gt": "" } }.
-function asText(value) {
-  return typeof value === "string" ? value : "";
-}
 
 // POST /api/auth/register
 export async function register(req, res) {
