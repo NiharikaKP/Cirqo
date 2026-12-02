@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "node --watch index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "seed": "node scripts/seed.js",
+    "backfill": "node scripts/backfillEmbeddings.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
