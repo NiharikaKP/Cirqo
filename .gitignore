@@ -179,3 +179,9 @@ build/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local planning notes for the team and Claude Code. Kept off GitHub on purpose.
+AGENTS.md
+CLAUDE.md
+PLAN.md
+PROGRESS.md
