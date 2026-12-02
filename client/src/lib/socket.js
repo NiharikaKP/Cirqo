@@ -1,5 +1,5 @@
 import { io } from "socket.io-client";
-import { getToken } from "./api";
+import { API_URL, getToken } from "./api";
 
 const ACK_TIMEOUT = 10000;
 
@@ -7,7 +7,7 @@ const ACK_TIMEOUT = 10000;
 let socket = null;
 
 export function connectSocket() {
-  socket = io(import.meta.env.VITE_API_URL, {
+  socket = io(API_URL, {
     // A function, so every reconnect sends the token that is valid at that moment.
     auth: (callback) => callback({ token: getToken() }),
   });
