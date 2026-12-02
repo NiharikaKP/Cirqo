@@ -169,9 +169,10 @@ After the first setup, run all three together in three terminals:
 ### 5. Demo data (optional)
 ```bash
 cd server
-node scripts/seed.js                 # demo workspace, users, channels, messages
-node scripts/backfillEmbeddings.js   # embeddings for semantic search
+npm run seed       # demo workspace, users, channels, messages (scripts/seed.js)
+npm run backfill   # embeddings for semantic search (scripts/backfillEmbeddings.js)
 ```
+The seed only replaces the demo workspace and the DMs between demo users, so it is safe to run again. Message times are relative to when you run it (the newest are a few hours old), so run it again on the day of a demo.
 
 ### 6. Vector search index (one time)
 In Atlas: your cluster → **Search** tab → **Create Search Index** → **Vector Search** → JSON Editor → database `cirqo`, collection `messages`, name `message_vector_index`:
@@ -303,11 +304,14 @@ erDiagram
 
 | Service | Platform | Settings |
 |---|---|---|
-| Frontend | Vercel | Root directory `client`, framework Vite, env vars from `client/.env` |
-| Backend | Render Web Service | Root `server`, build `npm install`, start `npm start`, env vars from `server/.env` (`CLIENT_URL` = Vercel URL) |
-| AI service | Render Web Service | Root `ai`, runtime Docker, env vars from `ai/.env` |
+| AI service | Render Web Service (free) | Root directory `ai`, language **Docker**, health check path `/health`, env vars from `ai/.env` |
+| Backend | Render Web Service (free) | Root directory `server`, language Node, build `npm ci`, start `npm start`, health check path `/health`, env vars from `server/.env` (no `PORT`: Render sets it). `AI_URL` = the AI service's Render URL, `CLIENT_URL` = the Vercel URL (comma-separated if you keep `http://localhost:5173` too) |
+| Frontend | Vercel | Root directory `client`, framework preset Vite, env vars from `client/.env` with `VITE_API_URL` = the backend's Render URL |
+| Vector index | MongoDB Atlas | Create `message_vector_index` once (see Getting started, step 6) |
 
-Pushing to `main` redeploys all three automatically.
+- Node 22.12 or newer is required (Vite 7). Both `package.json` files set `engines.node`, which Render and Vercel read.
+- Vite puts `VITE_*` variables into the build, so after changing one on Vercel, redeploy the frontend.
+- Pushing to `main` redeploys all three automatically.
 
 > Render's free tier sleeps after ~15 minutes without traffic, so the first request after that can take about a minute. Open both Render URLs a few minutes before a demo.
 
@@ -317,14 +321,16 @@ Pushing to `main` redeploys all three automatically.
 
 After running `scripts/seed.js`:
 
-| Email | Password |
-|---|---|
-| `aarav@cirqo.dev` | `demo1234` |
-| `riya@cirqo.dev` | `demo1234` |
-| `kabir@cirqo.dev` | `demo1234` |
-| `meera@cirqo.dev` | `demo1234` |
+| Name | Email | Password | Notes |
+|---|---|---|---|
+| Aarav Mehta | `aarav@cirqo.dev` | `demo1234` | Workspace admin |
+| Riya Sharma | `riya@cirqo.dev` | `demo1234` | |
+| Kabir Khan | `kabir@cirqo.dev` | `demo1234` | |
+| Meera Nair | `meera@cirqo.dev` | `demo1234` | Has unread messages and mentions in `#frontend`, `#placements` and a DM from Riya; hasn't joined `#backend` |
 
-Workspace: **JECRC Dev Club**, with channels `#general`, `#frontend`, `#backend` and `#placements`.
+Workspace: **JECRC Dev Club**, with public channels `#general`, `#frontend`, `#backend` and `#placements`, a private `#core-team` (not Meera), three DMs, threads, reactions and mentions (about 150 messages plus thread replies).
+
+Try semantic search with *"when is the deadline?"*, *"server crashed"* or *"interview tips"*.
 
 ---
 
