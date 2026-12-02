@@ -8,6 +8,7 @@ import CreateChannelModal from "../components/CreateChannelModal";
 import InviteModal from "../components/InviteModal";
 import Modal from "../components/Modal";
 import NewDmModal from "../components/NewDmModal";
+import SearchModal from "../components/SearchModal";
 import Sidebar from "../components/Sidebar";
 import WorkspaceForms from "../components/WorkspaceForms";
 import WorkspaceRail from "../components/WorkspaceRail";
@@ -21,7 +22,7 @@ export default function WorkspacePage() {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((item) => item._id === workspaceId));
   const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on small screens
-  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "newDm" | "workspace" | null
+  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "newDm" | "workspace" | "search" | null
 
   useTabTitle(channelId);
   useRefreshOnReturn();
@@ -30,6 +31,19 @@ export default function WorkspacePage() {
   useEffect(() => {
     if (isMine) openWorkspace(workspaceId);
   }, [isMine, workspaceId, openWorkspace]);
+
+  // Ctrl+K (⌘K on a Mac) opens search from anywhere, like in Slack. Not on top of another dialog.
+  useEffect(() => {
+    function handleKey(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.repeat) {
+        event.preventDefault(); // the browser would otherwise focus its own search bar
+        setMenuOpen(false);
+        setModal((current) => current ?? "search");
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
 
   // A wrong link, or a workspace we don't belong to.
   if (!workspace) return <Navigate to="/" replace />;
@@ -78,6 +92,7 @@ export default function WorkspacePage() {
           channelId={channelId}
           onOpenMenu={openMenu}
           onInvite={() => openModal("invite")}
+          onSearch={() => openModal("search")}
         />
       </main>
 
@@ -89,6 +104,7 @@ export default function WorkspacePage() {
       {modal === "newDm" ? (
         <NewDmModal workspaceId={workspaceId} onInvite={() => setModal("invite")} onClose={closeModal} />
       ) : null}
+      {modal === "search" ? <SearchModal workspaceId={workspaceId} onClose={closeModal} /> : null}
       {modal === "workspace" ? (
         <Modal title="Add a workspace" onClose={closeModal}>
           <WorkspaceForms onDone={closeModal} />
@@ -99,7 +115,7 @@ export default function WorkspacePage() {
 }
 
 // Right side: the open channel, or what to show while there is none.
-function Chat({ workspaceId, channelId, onOpenMenu, onInvite }) {
+function Chat({ workspaceId, channelId, onOpenMenu, onInvite, onSearch }) {
   // Right after switching workspace, the store still holds the previous one.
   const loadedId = useWorkspaceStore((state) => state.workspaceId);
   const status = useWorkspaceStore((state) => state.status);
@@ -126,5 +142,7 @@ function Chat({ workspaceId, channelId, onOpenMenu, onInvite }) {
     return <Navigate to={`/w/${workspaceId}/${general._id}`} replace />;
   }
 
-  return <ChatPane key={channel._id} channel={channel} onOpenMenu={onOpenMenu} onInvite={onInvite} />;
+  return (
+    <ChatPane key={channel._id} channel={channel} onOpenMenu={onOpenMenu} onInvite={onInvite} onSearch={onSearch} />
+  );
 }

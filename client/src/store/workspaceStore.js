@@ -163,6 +163,10 @@ export const useWorkspaceStore = create((set, get) => ({
   markRead(channelId) {
     // First here, then on the server: a message that arrives in between must count as unread.
     get().setUnread(channelId, () => 0);
+    // Catch me up starts from lastReadAt, so the next visit must not summarise these again.
+    const lastReadAt = new Date().toISOString();
+    const update = (item) => (item._id === channelId && item.isMember ? { ...item, lastReadAt } : item);
+    set({ channels: get().channels.map(update), dms: get().dms.map(update) });
     // Without a connection it stays unread on the server, and reconnecting loads the real count.
     emit("channel:read", { channelId }).catch(() => {});
   },

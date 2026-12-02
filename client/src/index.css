@@ -173,6 +173,46 @@
   }
 }
 
+/* A message that mentions me: a soft amber background. The shadow in the same color lets the
+   background reach a little past the text without changing the layout. */
+.mentions-me {
+  background: color-mix(in srgb, var(--color-unread) 10%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-unread) 10%, transparent);
+}
+
+/* The message we jumped to from search or a mention glows blue for a moment (lib/flash.js). */
+@keyframes flash {
+  from {
+    background: color-mix(in srgb, var(--color-link) 30%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-link) 30%, transparent);
+  }
+}
+
+.flash {
+  animation: flash 2s ease-out;
+}
+
+/* Catch me up: grey lines shimmer in ice blue while the summary is written. */
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.ai-shimmer {
+  background: linear-gradient(
+      90deg,
+      var(--color-raised) 30%,
+      color-mix(in srgb, var(--color-ai) 35%, var(--color-raised)) 50%,
+      var(--color-raised) 70%
+    )
+    0 0 / 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
 .upload-bar {
   transition: scale 150ms linear;
 }

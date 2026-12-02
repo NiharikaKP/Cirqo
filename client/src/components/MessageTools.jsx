@@ -1,11 +1,12 @@
 import { IconButton } from "./Button";
 import { preloadEmojiPicker } from "./EmojiPopover";
-import { EditIcon, SmileIcon, TrashIcon } from "./icons";
+import { EditIcon, SmileIcon, ThreadIcon, TrashIcon } from "./icons";
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂"];
 
 // The small toolbar of a message. index.css decides when it is visible (.message-tools).
-export default function MessageTools({ open, isMine, onReact, onMoreEmojis, onEdit, onDelete }) {
+// onReply is missing inside a thread: replies can't have replies.
+export default function MessageTools({ open, isMine, onReply, onReact, onMoreEmojis, onEdit, onDelete }) {
   return (
     <div
       role="group"
@@ -26,6 +27,11 @@ export default function MessageTools({ open, isMine, onReact, onMoreEmojis, onEd
       >
         <SmileIcon />
       </IconButton>
+      {onReply ? (
+        <IconButton label="Reply in thread" onClick={onReply} className="press">
+          <ThreadIcon />
+        </IconButton>
+      ) : null}
       {isMine ? (
         <>
           <IconButton label="Edit message" onClick={onEdit} className="press">

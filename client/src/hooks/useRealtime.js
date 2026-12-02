@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { showMentionToast } from "../components/MentionToast";
 import { drafts, fileDrafts } from "../lib/drafts";
 import { connectSocket, disconnectSocket } from "../lib/socket";
 import { useAuthStore } from "../store/authStore";
@@ -40,6 +41,7 @@ export function useRealtime() {
     socket.on("reaction:updated", (update) => useChatStore.getState().setReactions(update));
     socket.on("channel:new", (channel) => useWorkspaceStore.getState().addChannel(channel));
     socket.on("unread:update", ({ channelId }) => useWorkspaceStore.getState().addUnread(channelId));
+    socket.on("mention:new", showMentionToast);
     socket.on("typing:update", (update) => {
       // Our own second tab also sends typing events. Don't show our own name.
       if (update.userId !== useAuthStore.getState().user?._id) useChatStore.getState().setTyping(update);

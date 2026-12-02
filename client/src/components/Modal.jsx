@@ -3,7 +3,8 @@ import { IconButton } from "./Button";
 import { CloseIcon } from "./icons";
 
 // Uses the browser's own <dialog>: it keeps the keyboard focus inside and blocks the page behind it.
-export default function Modal({ title, onClose, children }) {
+// wide = more room for longer content (Catch me up, search results).
+export default function Modal({ title, onClose, wide = false, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -32,7 +33,9 @@ export default function Modal({ title, onClose, children }) {
       aria-labelledby={titleId}
       onMouseDown={handleMouseDown}
       onCancel={handleCancel}
-      className="modal m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-line bg-panel text-ink"
+      className={`modal m-auto w-[calc(100%-2rem)] rounded-3xl border border-line bg-panel text-ink ${
+        wide ? "max-w-xl" : "max-w-md"
+      }`}
     >
       {/* The padding is here and not on <dialog>, so clicking on it doesn't count as outside. */}
       <div className="p-6">

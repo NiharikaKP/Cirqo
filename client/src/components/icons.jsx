@@ -110,3 +110,24 @@ export function ChannelIcon({ type, size = 15 }) {
     </>
   );
 }
+
+// Speech bubble: "Reply in thread"
+export const ThreadIcon = (props) => (
+  <Icon {...props}>
+    <path d="M15.5 8.5c0 3.3-2.9 5.8-6.5 5.8-.9 0-1.7-.1-2.5-.4L3 15l.9-2.8C3 11.2 2.5 9.9 2.5 8.5c0-3.3 2.9-5.8 6.5-5.8s6.5 2.5 6.5 5.8Z" />
+  </Icon>
+);
+
+// Four-pointed stars: AI features
+export const SparkleIcon = (props) => (
+  <Icon {...props}>
+    <path d="M8 2.5 9.3 6.7 13.5 8l-4.2 1.3L8 13.5 6.7 9.3 2.5 8l4.2-1.3L8 2.5ZM14 11.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6.6-1.9Z" />
+  </Icon>
+);
+
+export const AtIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="9" r="2.8" />
+    <path d="M11.8 6.2v3.9a1.9 1.9 0 0 0 3.7.5A6.5 6.5 0 1 0 12.6 14.4" />
+  </Icon>
+);

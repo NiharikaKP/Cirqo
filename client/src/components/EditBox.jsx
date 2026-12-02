@@ -25,7 +25,9 @@ export default function EditBox({ message }) {
   function close() {
     setEditing(null);
     // Otherwise the focus is lost together with the text box.
-    if (window.matchMedia("(hover: hover)").matches) document.getElementById("composer")?.focus();
+    // A reply goes back to the thread's composer, everything else to the channel's.
+    const composerId = message.parentId ? "thread-composer" : "composer";
+    if (window.matchMedia("(hover: hover)").matches) document.getElementById(composerId)?.focus();
   }
 
   async function handleSubmit(event) {

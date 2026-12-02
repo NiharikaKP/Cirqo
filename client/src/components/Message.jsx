@@ -1,8 +1,10 @@
 import { memo } from "react";
 import toast from "react-hot-toast";
 import { formatTime } from "../lib/format";
+import { splitMentions } from "../lib/mentions";
 import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
+import { useWorkspaceStore } from "../store/workspaceStore";
 import Attachments from "./Attachments";
 import Avatar from "./Avatar";
 import EditBox from "./EditBox";
@@ -12,8 +14,11 @@ import Reactions from "./Reactions";
 // memo: when a new message arrives, the messages that didn't change are not rendered again.
 // compact = same sender as the message above, so name and avatar are left out.
 // canPost = I'm a member of the channel. toolsOpen = keep the toolbar visible (picker is open).
-const Message = memo(function Message({ message, compact, canPost, toolsOpen, onDelete, onMoreEmojis }) {
-  const isMine = useAuthStore((state) => state.user?._id === message.senderId?._id);
+// onOpenThread is only given in the channel list: there a message can get replies.
+const Message = memo(function Message({ message, compact, canPost, toolsOpen, onDelete, onMoreEmojis, onOpenThread }) {
+  const myId = useAuthStore((state) => state.user?._id);
+  const isMine = myId === message.senderId?._id;
+  const mentionsMe = !message.deletedAt && message.mentions?.includes(myId);
   const isEditing = useChatStore((state) => state.editingId === message._id);
   const setEditing = useChatStore((state) => state.setEditing);
   const toggleReaction = useChatStore((state) => state.toggleReaction);
@@ -30,7 +35,10 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
     // tabIndex: the keyboard (Tab) or a tap on a phone selects the message and shows its toolbar.
     <li
       tabIndex={hasTools ? 0 : undefined}
-      className={`message group relative rounded-lg pl-12.5 ${compact ? "mt-0.5" : "mt-4"}`}
+      data-message-id={message._id}
+      className={`message group relative rounded-lg pl-12.5 ${compact ? "mt-0.5" : "mt-4"} ${
+        mentionsMe ? "mentions-me" : ""
+      }`}
     >
       {compact ? (
         <time
@@ -59,10 +67,21 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
         <Reactions reactions={message.reactions} disabled={!canPost} onToggle={react} />
       ) : null}
 
+      {onOpenThread && message.replyCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => onOpenThread(message)}
+          className="mt-1 flex items-center gap-1.5 rounded-lg text-sm font-semibold text-link hover:underline"
+        >
+          {message.replyCount === 1 ? "1 reply" : `${message.replyCount} replies`}
+        </button>
+      ) : null}
+
       {hasTools ? (
         <MessageTools
           open={toolsOpen}
           isMine={isMine}
+          onReply={onOpenThread && (() => onOpenThread(message))}
           onReact={react}
           onMoreEmojis={(anchor) => onMoreEmojis({ message, anchor })}
           onEdit={() => setEditing(message._id)}
@@ -81,12 +100,33 @@ function Body({ message, isEditing }) {
       {isEditing ? <EditBox message={message} /> : null}
       {!isEditing && message.text ? (
         <p className="max-w-[75ch] wrap-anywhere whitespace-pre-wrap">
-          {message.text}
+          <MessageText text={message.text} />
           {message.editedAt ? <span className="text-sm text-ink-soft"> (edited)</span> : null}
         </p>
       ) : null}
       {message.attachments.length > 0 ? <Attachments attachments={message.attachments} /> : null}
     </>
+  );
+}
+
+// The text with every @mention highlighted: amber when it's me, blue for others.
+function MessageText({ text }) {
+  const members = useWorkspaceStore((state) => state.members);
+  const myId = useAuthStore((state) => state.user?._id);
+
+  return splitMentions(text, members).map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      <span
+        key={index}
+        className={`rounded px-0.5 font-semibold ${
+          part.ids.includes(myId) ? "bg-unread text-on-unread" : "bg-link/15 text-link"
+        }`}
+      >
+        {part.text}
+      </span>
+    )
   );
 }
 

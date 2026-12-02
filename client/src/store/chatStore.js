@@ -15,6 +15,9 @@ const emptyChat = {
   olderStatus: "idle", // "idle" | "loading" | "error"
   typing: {}, // { userId: name } of people typing in this channel
   editingId: null, // the message I am editing
+  // The thread open on the right: { parentId, parent, replies, status, error }, or null.
+  // It always belongs to the open channel, so it is reset together with it.
+  thread: null,
 };
 
 const typingTimers = new Map(); // userId → timer that removes them from `typing`
@@ -71,6 +74,7 @@ export const useChatStore = create((set, get) => ({
       if (get().channelId !== channelId || get().status === "ready") return;
       set({ status: "error", error: getErrorMessage(error) });
     }
+    get().loadThread(); // after a reconnect the thread may have missed replies too
   },
 
   retry() {
@@ -97,18 +101,62 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
-  async sendMessage(channelId, text, attachments) {
-    const { message } = await emit("message:send", { channelId, text, attachments });
+  // parentId is only set for a thread reply.
+  async sendMessage(channelId, text, attachments, parentId) {
+    const { message } = await emit("message:send", { channelId, text, attachments, parentId });
     // We also receive our own message:new. addMessage ignores whichever comes second.
     get().addMessage(message);
   },
 
-  // Socket event message:new
+  // Socket event message:new. A reply goes to the open thread (if it is that thread), never to the list.
   addMessage(message) {
     const { channelId, parentId, senderId } = message;
-    if (channelId !== get().channelId || parentId) return;
-    set({ messages: merge(get().messages, [message]) });
+    if (channelId !== get().channelId) return;
+
+    const { thread } = get();
+    if (!parentId) set({ messages: merge(get().messages, [message]) });
+    else if (thread?.parentId === parentId) set({ thread: { ...thread, replies: merge(thread.replies, [message]) } });
     get().setTyping({ channelId, userId: senderId._id, typing: false }); // they just sent it
+  },
+
+  async openThread(parentId) {
+    set({ thread: { parentId, parent: null, replies: [], status: "loading", error: "" } });
+    await get().loadThread();
+  },
+
+  closeThread(parentId) {
+    if (get().thread?.parentId === parentId) set({ thread: null });
+  },
+
+  // Loads the parent and all replies. Also called after a reconnect.
+  async loadThread() {
+    const { channelId, thread } = get();
+    if (!thread) return;
+    const { parentId } = thread;
+
+    try {
+      const { data } = await api.get(`/messages/${parentId}/replies`);
+      const current = get().thread;
+      if (current?.parentId !== parentId) return; // closed or another thread opened meanwhile
+      if (data.parent.channelId !== channelId) throw new Error("This thread belongs to another channel");
+
+      // Keep replies that arrived live while we were loading.
+      const lastId = data.replies[data.replies.length - 1]?._id || parentId;
+      const newer = current.replies.filter((reply) => reply._id > lastId);
+      set({ thread: { ...current, parent: data.parent, replies: merge(data.replies, newer), status: "ready" } });
+    } catch (error) {
+      const current = get().thread;
+      if (current?.parentId !== parentId || current.status === "ready") return;
+      const message = error.response ? getErrorMessage(error) : error.message;
+      set({ thread: { ...current, status: "error", error: message } });
+    }
+  },
+
+  // A message of the open channel or thread, or undefined.
+  findMessage(messageId) {
+    const { messages, thread } = get();
+    if (thread?.parent?._id === messageId) return thread.parent;
+    return messages.find((item) => item._id === messageId) || thread?.replies.find((item) => item._id === messageId);
   },
 
   setEditing: (editingId) => set({ editingId }),
@@ -125,9 +173,9 @@ export const useChatStore = create((set, get) => ({
     get().updateMessage(message);
   },
 
-  async deleteMessage(messageId) {
-    await emit("message:delete", { messageId });
-    get().removeMessage({ messageId });
+  async deleteMessage(message) {
+    await emit("message:delete", { messageId: message._id });
+    get().removeMessage({ messageId: message._id, parentId: message.parentId });
   },
 
   // Shows my reaction right away and takes it back if the server refuses it.
@@ -140,20 +188,27 @@ export const useChatStore = create((set, get) => ({
       await emit("reaction:toggle", { messageId, emoji });
     } catch (error) {
       // Only if nothing newer from the server has replaced it in the meantime.
-      const current = get().messages.find((item) => item._id === messageId);
+      const current = get().findMessage(messageId);
       if (current?.reactions === expected) get().setReactions({ messageId, reactions: before });
       throw error;
     }
   },
 
-  // Socket event message:updated. We only have the messages of the open channel.
+  // Socket event message:updated. We only have the messages of the open channel and thread.
+  // When a reply is added or deleted, this brings the parent's new replyCount.
   updateMessage(message) {
     get().patchMessage(message._id, message);
   },
 
-  // Socket event message:deleted
-  removeMessage({ messageId }) {
-    get().patchMessage(messageId, { text: "", attachments: [], deletedAt: new Date().toISOString() });
+  // Socket event message:deleted. A deleted reply leaves its thread. A deleted top-level message
+  // stays as "This message was deleted", because others may have replied to it.
+  removeMessage({ messageId, parentId }) {
+    const { thread } = get();
+    if (parentId && thread) {
+      set({ thread: { ...thread, replies: thread.replies.filter((item) => item._id !== messageId) } });
+    } else {
+      get().patchMessage(messageId, { text: "", attachments: [], deletedAt: new Date().toISOString() });
+    }
     if (get().editingId === messageId) set({ editingId: null });
   },
 
@@ -163,9 +218,14 @@ export const useChatStore = create((set, get) => ({
   },
 
   // Only the changed message becomes a new object, so only that one is rendered again.
+  // The same message can be in the list and in the thread (the parent), so both are updated.
   patchMessage(messageId, changes) {
-    const messages = get().messages.map((item) => (item._id === messageId ? { ...item, ...changes } : item));
-    set({ messages });
+    const patch = (item) => (item._id === messageId ? { ...item, ...changes } : item);
+    const { messages, thread } = get();
+    set({
+      messages: messages.map(patch),
+      thread: thread && { ...thread, parent: thread.parent && patch(thread.parent), replies: thread.replies.map(patch) },
+    });
   },
 
   // Socket event typing:update

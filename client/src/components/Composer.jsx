@@ -1,48 +1,60 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import toast from "react-hot-toast";
 import { useAutoHeight } from "../hooks/useAutoHeight";
 import { useFileDrop } from "../hooks/useFileDrop";
+import { useMentionPicker } from "../hooks/useMentionPicker";
 import { useUploads } from "../hooks/useUploads";
 import { drafts } from "../lib/drafts";
 import { channelTitle } from "../lib/format";
 import { emit } from "../lib/socket";
+import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
+import { useWorkspaceStore } from "../store/workspaceStore";
 import Button, { IconButton } from "./Button";
 import ComposerFiles from "./ComposerFiles";
 import EmojiPopover, { preloadEmojiPicker } from "./EmojiPopover";
 import { AttachIcon, SmileIcon } from "./icons";
+import MentionMenu from "./MentionMenu";
 
 const MAX_TEXT = 4000;
 const TYPING_REPEAT = 2500; // send typing:start at most this often
 const TYPING_IDLE = 3000; // no key pressed for this long = stopped typing
 
-export default function Composer({ channel }) {
+// The message box of a channel, or of a thread when parentId is set.
+export default function Composer({ channel, parentId }) {
   const sendMessage = useChatStore((state) => state.sendMessage);
   const editLast = useChatStore((state) => state.editLast);
   const connected = useChatStore((state) => state.connected);
-  const [text, setText] = useState(() => drafts.get(channel._id) || "");
+  const isThread = Boolean(parentId);
+  const draftKey = parentId || channel._id; // a thread keeps its own unsent text and files
+  const [text, setText] = useState(() => drafts.get(draftKey) || "");
   const [pickerAnchor, setPickerAnchor] = useState(null); // set while the emoji picker is open
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
-  const uploads = useUploads(channel._id);
-  const dragging = useFileDrop(uploads.add);
+  const menuId = useId();
+  const uploads = useUploads(draftKey);
+  const dragging = useFileDrop(uploads.add, !isThread);
   const typing = useTypingEvents(channel._id);
+  const mentions = useMentionPicker(useMentionPeople(channel));
 
   const hasContent = text.trim() !== "" || uploads.files.length > 0;
   const canSend = connected && hasContent && !uploads.uploading;
   const left = MAX_TEXT - text.length;
+  const placeholder = isThread ? "Reply…" : `Message ${channelTitle(channel)}`;
 
   function updateText(value) {
-    drafts.set(channel._id, value);
+    drafts.set(draftKey, value);
     setText(value);
   }
 
   useAutoHeight(inputRef, text);
 
   function handleChange(event) {
-    updateText(event.target.value);
-    if (event.target.value.trim()) typing.start();
+    const { value, selectionStart } = event.target;
+    updateText(value);
+    mentions.update(value, selectionStart);
+    if (value.trim()) typing.start();
     else typing.stop();
   }
 
@@ -53,24 +65,26 @@ export default function Composer({ channel }) {
     const sent = text;
     const attachments = uploads.take();
     updateText("");
+    mentions.close();
     typing.stop();
     inputRef.current.focus();
     try {
-      await sendMessage(channel._id, sent, attachments);
+      await sendMessage(channel._id, sent, attachments, parentId);
     } catch (error) {
       toast.error(error.message);
       // Give everything back, in front of anything added in the meantime.
       uploads.putBack(attachments);
-      const typed = drafts.get(channel._id);
+      const typed = drafts.get(draftKey);
       updateText(typed ? `${sent}\n${typed}` : sent);
     }
   }
 
   // Enter sends, Shift+Enter makes a new line. isComposing: Enter only confirms a word
-  // in Hindi, Japanese and other input methods.
+  // in Hindi, Japanese and other input methods. The "@" list gets the keys first.
   function handleKeyDown(event) {
+    if (mentions.onKeyDown(event, insertMention)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) handleSubmit(event);
-    if (event.key === "ArrowUp" && text === "") {
+    if (event.key === "ArrowUp" && text === "" && !isThread) {
       event.preventDefault(); // otherwise the cursor jumps in the edit box that opens
       editLast();
     }
@@ -90,46 +104,64 @@ export default function Composer({ channel }) {
     uploads.add(files);
   }
 
-  function insertEmoji(emoji) {
+  // Puts new text in the box and the cursor at the given position.
+  // flushSync = update the page now, so the new text is in the box before we place the cursor.
+  function replaceText(value, cursor, beforeFocus = () => {}) {
     const input = inputRef.current;
-    const { selectionStart, selectionEnd } = input;
-    const value = text.slice(0, selectionStart) + emoji + text.slice(selectionEnd);
-
-    // flushSync = update the page now. The picker must be gone before the text box can get the focus,
-    // and the new text must be in it before we can place the cursor behind the emoji.
     flushSync(() => {
-      setPickerAnchor(null);
+      beforeFocus();
       if (value.length <= MAX_TEXT) updateText(value);
     });
     input.focus();
-    const cursor = selectionStart + emoji.length;
     input.setSelectionRange(cursor, cursor);
+  }
+
+  function insertEmoji(emoji) {
+    const { selectionStart, selectionEnd } = inputRef.current;
+    const value = text.slice(0, selectionStart) + emoji + text.slice(selectionEnd);
+    // The picker must be gone before the text box can get the focus back.
+    replaceText(value, selectionStart + emoji.length, () => setPickerAnchor(null));
+  }
+
+  function insertMention(person) {
+    const { value, cursor } = mentions.pick(person, text);
+    replaceText(value, cursor);
   }
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="px-5 pb-5">
+      <form onSubmit={handleSubmit} className="relative px-5 pb-5">
+        {mentions.open ? (
+          <MentionMenu id={menuId} matches={mentions.matches} active={mentions.active} onPick={insertMention} />
+        ) : null}
         <div className="rounded-3xl border border-line bg-field p-1.5 focus-within:border-link">
           <ComposerFiles files={uploads.files} onRemove={uploads.remove} />
           <div className="flex items-end gap-1">
-            <label htmlFor="composer" className="sr-only">
-              Message {channelTitle(channel)}
+            <label htmlFor={isThread ? "thread-composer" : "composer"} className="sr-only">
+              {isThread ? "Reply in thread" : `Message ${channelTitle(channel)}`}
             </label>
             <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileInput} />
             <IconButton label="Attach files" onClick={() => fileInputRef.current.click()} className="rounded-full p-2.5">
               <AttachIcon />
             </IconButton>
             <textarea
-              id="composer"
+              id={isThread ? "thread-composer" : "composer"}
               ref={inputRef}
               rows={1}
               autoFocus={window.matchMedia("(hover: hover)").matches} // on phones this would open the keyboard
               maxLength={MAX_TEXT}
-              placeholder={`Message ${channelTitle(channel)}`}
+              placeholder={placeholder}
               value={text}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
+              onSelect={(event) => mentions.update(event.target.value, event.target.selectionStart)}
+              onBlur={mentions.close}
               onPaste={handlePaste}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={mentions.open}
+              aria-controls={mentions.open ? menuId : undefined}
+              aria-activedescendant={mentions.open ? `${menuId}-${mentions.active}` : undefined}
               className="min-w-0 flex-1 resize-none bg-transparent py-2 outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
             />
             {left <= 400 ? <span className="py-2 text-sm text-ink-soft">{left}</span> : null}
@@ -142,7 +174,7 @@ export default function Composer({ channel }) {
               <SmileIcon />
             </IconButton>
             <Button type="submit" disabled={!canSend}>
-              Send
+              {isThread ? "Reply" : "Send"}
             </Button>
           </div>
         </div>
@@ -154,7 +186,7 @@ export default function Composer({ channel }) {
       ) : null}
       {dragging ? (
         // pointer-events-none: the overlay must not get drag events of its own, or it would flicker.
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-panel/90 p-5">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-panel/90 p-5">
           <p className="rounded-3xl border-2 border-dashed border-link px-10 py-8 text-center text-xl font-semibold wrap-anywhere">
             Drop files to add them to your message
           </p>
@@ -162,6 +194,19 @@ export default function Composer({ channel }) {
       ) : null}
     </>
   );
+}
+
+// Who can be mentioned here: only people who can read the channel (the server checks the same).
+function useMentionPeople(channel) {
+  const members = useWorkspaceStore((state) => state.members);
+  const myId = useAuthStore((state) => state.user?._id);
+
+  return useMemo(() => {
+    let people = members;
+    if (channel.type === "private") people = members.filter((member) => channel.memberIds?.includes(member._id));
+    if (channel.type === "dm") people = members.filter((member) => member._id === channel.otherUser._id);
+    return people.filter((person) => person._id !== myId);
+  }, [members, channel, myId]);
 }
 
 // Tells the others that we are typing, without sending an event for every key.

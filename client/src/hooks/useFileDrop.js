@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
 
 // Drag and drop anywhere on the page. Returns true while files are being dragged over it.
-export function useFileDrop(onFiles) {
+// enabled = false: only one composer on the screen may take dropped files (the channel's, not the thread's).
+export function useFileDrop(onFiles, enabled = true) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0); // every element below the mouse sends its own enter and leave events
   const handler = useRef(onFiles);
@@ -12,6 +13,8 @@ export function useFileDrop(onFiles) {
   });
 
   useEffect(() => {
+    if (!enabled) return;
+
     function handleEnter(event) {
       if (!hasFiles(event)) return;
       depth.current += 1;
@@ -50,7 +53,7 @@ export function useFileDrop(onFiles) {
       window.removeEventListener("dragover", handleOver);
       window.removeEventListener("drop", handleDrop);
     };
-  }, []);
+  }, [enabled]);
 
   return dragging;
 }

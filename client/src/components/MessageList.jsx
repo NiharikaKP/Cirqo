@@ -1,19 +1,22 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { useMessageDialogs } from "../hooks/useMessageDialogs";
+import { flash } from "../lib/flash";
 import { channelTitle, continuesGroup, formatDay, startsNewDay } from "../lib/format";
 import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
 import Button from "./Button";
-import DeleteMessageModal from "./DeleteMessageModal";
-import EmojiPopover from "./EmojiPopover";
 import { ArrowDownIcon } from "./icons";
 import Message from "./Message";
 
 const NEAR_BOTTOM = 60; // px: close enough to count as "reading the newest messages"
 const NEAR_TOP = 300; // px: start loading older messages before the user reaches the top
+const MAX_JUMP_PAGES = 10; // a search result further back than this many pages is not searched for
 
-export default function MessageList({ channel, onInvite }) {
-  const status = useChatStore((state) => state.status);
+// jumpTo = id of a message to scroll to and highlight (from search or a mention), then onJumped().
+export default function MessageList({ channel, onInvite, onOpenThread, jumpTo, onJumped }) {
+  // Right after switching channels, the store still holds the previous one for a moment.
+  const status = useChatStore((state) => (state.channelId === channel._id ? state.status : "loading"));
   const error = useChatStore((state) => state.error);
   const retry = useChatStore((state) => state.retry);
 
@@ -26,24 +29,31 @@ export default function MessageList({ channel, onInvite }) {
       </div>
     );
   }
-  return <ScrollArea channel={channel} onInvite={onInvite} />;
+  return (
+    <ScrollArea
+      channel={channel}
+      onInvite={onInvite}
+      onOpenThread={onOpenThread}
+      jumpTo={jumpTo}
+      onJumped={onJumped}
+    />
+  );
 }
 
-function ScrollArea({ channel, onInvite }) {
+function ScrollArea({ channel, onInvite, onOpenThread, jumpTo, onJumped }) {
   const messages = useChatStore((state) => state.messages);
   const hasMore = useChatStore((state) => state.hasMore);
   const olderStatus = useChatStore((state) => state.olderStatus);
   const loadOlder = useChatStore((state) => state.loadOlder);
-  const toggleReaction = useChatStore((state) => state.toggleReaction);
   const myId = useAuthStore((state) => state.user?._id);
+  const { onDelete, onMoreEmojis, pickerMessageId, dialogs } = useMessageDialogs();
 
   const boxRef = useRef(null);
   const contentRef = useRef(null);
   const atBottom = useRef(true);
   const before = useRef({}); // what the list looked like the last time it changed
   const [hasNew, setHasNew] = useState(false); // new messages below, while reading older ones
-  const [deleting, setDeleting] = useState(null); // the message in the delete dialog
-  const [picker, setPicker] = useState(null); // { message, anchor } while the emoji picker is open
+  const jumpPages = useRef(0); // older pages loaded while looking for jumpTo
 
   function scrollToBottom() {
     boxRef.current.scrollTop = boxRef.current.scrollHeight;
@@ -81,18 +91,32 @@ function ScrollArea({ channel, onInvite }) {
     return () => observer.disconnect();
   }, []);
 
+  // Scroll to a message from search. If it isn't loaded yet, load older pages until it is.
+  useEffect(() => {
+    if (!jumpTo) return;
+    const element = boxRef.current.querySelector(`[data-message-id="${CSS.escape(jumpTo)}"]`);
+    if (element) {
+      element.scrollIntoView({ block: "center" });
+      atBottom.current = false; // otherwise a late image load would scroll back down
+      flash(element);
+    } else if (hasMore && olderStatus === "idle" && jumpPages.current < MAX_JUMP_PAGES) {
+      jumpPages.current += 1;
+      loadOlder(); // this effect runs again when the page has arrived
+      return;
+    } else if (olderStatus === "loading") {
+      return;
+    } else {
+      toast("That message is too far back, or it was deleted.");
+    }
+    jumpPages.current = 0;
+    onJumped();
+  }, [jumpTo, messages, hasMore, olderStatus, loadOlder, onJumped]);
+
   function handleScroll() {
     const box = boxRef.current;
     atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM;
     if (atBottom.current) setHasNew(false);
     if (box.scrollTop < NEAR_TOP && olderStatus === "idle") loadOlder();
-  }
-
-  function pickReaction(emoji) {
-    setPicker(null);
-    // Reactions may have changed while the picker was open, so take the newest version.
-    const message = messages.find((item) => item._id === picker.message._id);
-    if (message) toggleReaction(message, emoji).catch((error) => toast.error(error.message));
   }
 
   return (
@@ -121,9 +145,10 @@ function ScrollArea({ channel, onInvite }) {
                   message={message}
                   compact={continuesGroup(message, messages[index - 1])}
                   canPost={channel.isMember}
-                  toolsOpen={picker?.message._id === message._id}
-                  onDelete={setDeleting}
-                  onMoreEmojis={setPicker}
+                  toolsOpen={pickerMessageId === message._id}
+                  onDelete={onDelete}
+                  onMoreEmojis={onMoreEmojis}
+                  onOpenThread={onOpenThread}
                 />
               </Fragment>
             ))}
@@ -142,10 +167,7 @@ function ScrollArea({ channel, onInvite }) {
         </button>
       ) : null}
 
-      {deleting ? <DeleteMessageModal message={deleting} onClose={() => setDeleting(null)} /> : null}
-      {picker ? (
-        <EmojiPopover anchor={picker.anchor} onPick={pickReaction} onClose={() => setPicker(null)} />
-      ) : null}
+      {dialogs}
     </div>
   );
 }

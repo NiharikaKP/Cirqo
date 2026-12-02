@@ -14,7 +14,7 @@ export default function DeleteMessageModal({ message, onClose }) {
     setBusy(true);
     setError("");
     try {
-      await deleteMessage(message._id);
+      await deleteMessage(message);
       onClose();
     } catch (err) {
       setError(err.message);
@@ -32,7 +32,9 @@ export default function DeleteMessageModal({ message, onClose }) {
           <p className="text-ink-soft">{fileCount === 1 ? "1 file" : `${fileCount} files`}</p>
         ) : null}
       </div>
-      <p className="mb-5 text-ink-soft">It disappears for everyone. You can't undo this.</p>
+      <p className="mb-5 text-ink-soft">
+        It disappears for everyone{message.replyCount > 0 ? ". Its replies stay" : ""}. You can't undo this.
+      </p>
       <FormError message={error} />
       <div className="mt-5 flex justify-end gap-3">
         <Button variant="quiet" data-autofocus onClick={onClose}>

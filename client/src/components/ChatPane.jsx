@@ -1,28 +1,52 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMarkRead } from "../hooks/useMarkRead";
 import { getErrorMessage } from "../lib/api";
 import { useChatStore } from "../store/chatStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import AddPeopleModal from "./AddPeopleModal";
 import Button from "./Button";
+import CatchUpModal from "./CatchUpModal";
 import ChatHeader from "./ChatHeader";
 import Composer from "./Composer";
 import { FormError } from "./FormParts";
 import MessageList from "./MessageList";
 import Modal from "./Modal";
+import ThreadPanel from "./ThreadPanel";
 import TypingIndicator from "./TypingIndicator";
 
-// One open channel: header, messages and composer. It is mounted again for every channel (key).
-export default function ChatPane({ channel, onOpenMenu, onInvite }) {
+// One open channel: header, messages and composer, and the open thread on the right.
+// It is mounted again for every channel (key).
+// The URL holds the open thread (?thread=<messageId>) and a message to jump to (?msg=<messageId>),
+// so the browser's back button closes a thread, and search results are just links.
+export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
   const openChannel = useChatStore((state) => state.openChannel);
   const closeChannel = useChatStore((state) => state.closeChannel);
   const leaveChannel = useWorkspaceStore((state) => state.leaveChannel);
   const navigate = useNavigate();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [addPeople, setAddPeople] = useState(false);
+  const [catchUp, setCatchUp] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const threadId = params.get("thread");
+  const jumpTo = params.get("msg");
+  // Opening the channel marks it as read within a moment. Catch me up needs what it was before.
+  const [readBefore] = useState(() => ({ at: channel.lastReadAt, unread: channel.unreadCount }));
   useMarkRead(channel);
+
+  const openThread = useCallback((message) => setParams({ thread: message._id }), [setParams]);
+  const closeThread = useCallback(() => setParams({}), [setParams]);
+  const clearJump = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("msg");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setParams]);
 
   useEffect(() => {
     openChannel(channel._id);
@@ -48,22 +72,44 @@ export default function ChatPane({ channel, onOpenMenu, onInvite }) {
   }
 
   return (
-    <>
-      <ChatHeader
-        channel={channel}
-        onOpenMenu={onOpenMenu}
-        onLeave={handleLeave}
-        onAddPeople={() => setAddPeople(true)}
-      />
-      <MessageList channel={channel} onInvite={onInvite} />
-      <TypingIndicator />
-      {channel.isMember ? <Composer channel={channel} /> : <JoinBar channel={channel} />}
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ChatHeader
+          channel={channel}
+          onOpenMenu={onOpenMenu}
+          onLeave={handleLeave}
+          onAddPeople={() => setAddPeople(true)}
+          onCatchUp={() => setCatchUp(true)}
+          onSearch={onSearch}
+        />
+        <MessageList
+          channel={channel}
+          onInvite={onInvite}
+          onOpenThread={openThread}
+          jumpTo={threadId ? null : jumpTo}
+          onJumped={clearJump}
+        />
+        <TypingIndicator />
+        {channel.isMember ? <Composer channel={channel} /> : <JoinBar channel={channel} />}
+      </div>
+
+      {threadId ? (
+        <ThreadPanel
+          key={threadId}
+          channel={channel}
+          parentId={threadId}
+          jumpTo={jumpTo}
+          onJumped={clearJump}
+          onClose={closeThread}
+        />
+      ) : null}
 
       {confirmLeave ? (
         <LeaveModal channel={channel} onLeave={leave} onClose={() => setConfirmLeave(false)} />
       ) : null}
       {addPeople ? <AddPeopleModal channel={channel} onClose={() => setAddPeople(false)} /> : null}
-    </>
+      {catchUp ? <CatchUpModal channel={channel} readBefore={readBefore} onClose={() => setCatchUp(false)} /> : null}
+    </div>
   );
 }
 
