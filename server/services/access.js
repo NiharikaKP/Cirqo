@@ -41,12 +41,13 @@ export async function getJoinedChannel(channelId, userId) {
 }
 
 // For editing, deleting and reacting: the message still exists and you are in its channel.
+// Returns both, because editing needs the channel to find mentions.
 export async function getMessage(messageId, userId) {
   const message = await Message.findById(asId(messageId, "message"));
   if (!message) throw new HttpError(404, "Message not found");
 
   // Access before "was deleted": outsiders learn nothing about the message.
-  await getJoinedChannel(message.channelId.toString(), userId);
+  const channel = await getJoinedChannel(message.channelId.toString(), userId);
   if (message.deletedAt) throw new HttpError(404, "This message was deleted");
-  return message;
+  return { message, channel };
 }

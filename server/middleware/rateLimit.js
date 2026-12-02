@@ -14,6 +14,17 @@ export const apiLimiter = rateLimit({
   handler: tooMany("Too many requests. Please try again in a minute"),
 });
 
+// Catch me up and search call Gemini, which has a daily quota. Counted per user, not per IP,
+// so one busy college network doesn't block everyone. Must come after requireAuth.
+export const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.userId,
+  handler: tooMany("You're using AI features very fast. Please wait a minute"),
+});
+
 // Login and register: slows down password guessing. Only failed attempts count,
 // so many students behind one college IP can still log in normally.
 export const authLimiter = rateLimit({

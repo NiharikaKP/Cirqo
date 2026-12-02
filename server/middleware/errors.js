@@ -1,3 +1,5 @@
+import HttpError from "../utils/HttpError.js";
+
 // Turns every unknown URL into a JSON 404.
 export function notFound(req, res) {
   res.status(404).json({ error: "Route not found" });
@@ -23,7 +25,9 @@ export function describeError(err) {
     message = "That already exists";
   }
 
-  if (status >= 500) {
+  // An HttpError was written by us for the user (e.g. 502 "The AI service is not reachable"),
+  // so it is shown as it is. Any other server error could contain internal details.
+  if (status >= 500 && !(err instanceof HttpError)) {
     // Log the details for us, but never show them to the user.
     console.error(err);
     message = "Something went wrong on the server";

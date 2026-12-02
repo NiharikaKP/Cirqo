@@ -2,10 +2,13 @@ import express from "express";
 import cors from "./middleware/cors.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import aiRoutes from "./routes/aiRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import channelRoutes from "./routes/channelRoutes.js";
 import dmRoutes from "./routes/dmRoutes.js";
+import messageRoutes from "./routes/messageRoutes.js";
 import presenceRoutes from "./routes/presenceRoutes.js";
+import searchRoutes from "./routes/searchRoutes.js";
 import workspaceRoutes from "./routes/workspaceRoutes.js";
 
 const app = express();
@@ -25,6 +28,9 @@ app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/channels", channelRoutes);
 app.use("/api/dms", dmRoutes);
 app.use("/api/presence", presenceRoutes);
+app.use("/api/messages", messageRoutes);
+app.use("/api/ai", aiRoutes);
+app.use("/api/search", searchRoutes);
 
 // These two must stay last.
 app.use(notFound);
