@@ -1,14 +1,18 @@
 import { memo } from "react";
 import toast from "react-hot-toast";
 import { formatTime } from "../lib/format";
+import { findMeetingLink } from "../lib/meetings";
 import { splitMentions } from "../lib/mentions";
 import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import Attachments from "./Attachments";
 import Avatar from "./Avatar";
+import { BotAvatar, BotBadge } from "./Bot";
 import EditBox from "./EditBox";
+import MeetingCard from "./MeetingCard";
 import MessageTools from "./MessageTools";
+import PollCard from "./PollCard";
 import Reactions from "./Reactions";
 
 // memo: when a new message arrives, the messages that didn't change are not rendered again.
@@ -23,9 +27,22 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
   const setEditing = useChatStore((state) => state.setEditing);
   const toggleReaction = useChatStore((state) => state.toggleReaction);
 
-  // A deleted account has no sender any more.
-  const name = message.senderId?.name || "Deleted user";
+  // A deleted account has no sender any more. A webhook posts as Cirqo Bot under its own name.
+  const name = message.botName || message.senderId?.name || "Deleted user";
+  const isBot = Boolean(message.senderId?.isBot);
   const hasTools = canPost && !message.deletedAt && !isEditing;
+  // Polls, meetings and topic changes are built from their own fields, so only normal messages can be edited.
+  const canEdit = isMine && (!message.type || message.type === "text");
+
+  // "Riya changed the topic to: …": one quiet line, no avatar and no toolbar.
+  if (message.type === "system" && !message.deletedAt) {
+    return (
+      <li data-message-id={message._id} className="mt-3 pl-12.5 text-sm text-ink-soft">
+        <span className="font-semibold text-ink">{name}</span> <span className="wrap-anywhere">{message.text}</span>{" "}
+        <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
+      </li>
+    );
+  }
 
   function react(emoji) {
     toggleReaction(message, emoji).catch((error) => toast.error(error.message));
@@ -50,10 +67,11 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
       ) : (
         <>
           <span className="absolute top-0.5 left-0">
-            <Avatar name={name} url={message.senderId?.avatar} size={38} />
+            {isBot ? <BotAvatar size={38} /> : <Avatar name={name} url={message.senderId?.avatar} size={38} />}
           </span>
           <p className="flex items-baseline gap-2">
             <span className="min-w-0 truncate font-semibold">{name}</span>
+            {isBot ? <BotBadge /> : null}
             <time dateTime={message.createdAt} className="shrink-0 text-sm text-ink-soft">
               {formatTime(message.createdAt)}
             </time>
@@ -61,7 +79,7 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
         </>
       )}
 
-      <Body message={message} isEditing={isEditing} />
+      <Body message={message} isEditing={isEditing} canPost={canPost} />
 
       {message.reactions.length > 0 && !message.deletedAt ? (
         <Reactions reactions={message.reactions} disabled={!canPost} onToggle={react} />
@@ -80,7 +98,8 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
       {hasTools ? (
         <MessageTools
           open={toolsOpen}
-          isMine={isMine}
+          canEdit={canEdit}
+          canDelete={isMine}
           onReply={onOpenThread && (() => onOpenThread(message))}
           onReact={react}
           onMoreEmojis={(anchor) => onMoreEmojis({ message, anchor })}
@@ -92,8 +111,13 @@ const Message = memo(function Message({ message, compact, canPost, toolsOpen, on
   );
 });
 
-function Body({ message, isEditing }) {
+function Body({ message, isEditing, canPost }) {
   if (message.deletedAt) return <p className="text-ink-soft italic">This message was deleted</p>;
+  if (message.type === "poll" && message.poll) return <PollCard message={message} canVote={canPost} />;
+  if (message.type === "meeting" && message.meeting) return <MeetingCard {...message.meeting} />;
+
+  // A meeting link pasted into a normal message also gets a card with a Join button.
+  const link = !isEditing && message.text ? findMeetingLink(message.text) : null;
 
   return (
     <>
@@ -104,6 +128,7 @@ function Body({ message, isEditing }) {
           {message.editedAt ? <span className="text-sm text-ink-soft"> (edited)</span> : null}
         </p>
       ) : null}
+      {link ? <MeetingCard provider={link.provider} url={link.url} /> : null}
       {message.attachments.length > 0 ? <Attachments attachments={message.attachments} /> : null}
     </>
   );

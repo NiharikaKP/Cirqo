@@ -5,6 +5,7 @@ import Button from "../components/Button";
 import ChatHeader from "../components/ChatHeader";
 import ChatPane from "../components/ChatPane";
 import CreateChannelModal from "../components/CreateChannelModal";
+import IntegrationsModal from "../components/IntegrationsModal";
 import InviteModal from "../components/InviteModal";
 import Modal from "../components/Modal";
 import NewDmModal from "../components/NewDmModal";
@@ -22,7 +23,7 @@ export default function WorkspacePage() {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((item) => item._id === workspaceId));
   const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on small screens
-  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "newDm" | "workspace" | "search" | null
+  const [modal, setModal] = useState(null); // "invite" | "browse" | "createChannel" | "newDm" | "workspace" | "search" | "integrations" | null
 
   useTabTitle(channelId);
   useRefreshOnReturn();
@@ -74,6 +75,7 @@ export default function WorkspacePage() {
           onBrowse={() => openModal("browse")}
           onCreateChannel={() => openModal("createChannel")}
           onNewDm={() => openModal("newDm")}
+          onIntegrations={() => openModal("integrations")}
         />
       </div>
 
@@ -104,6 +106,7 @@ export default function WorkspacePage() {
       {modal === "newDm" ? (
         <NewDmModal workspaceId={workspaceId} onInvite={() => setModal("invite")} onClose={closeModal} />
       ) : null}
+      {modal === "integrations" ? <IntegrationsModal workspace={workspace} onClose={closeModal} /> : null}
       {modal === "search" ? <SearchModal workspaceId={workspaceId} onClose={closeModal} /> : null}
       {modal === "workspace" ? (
         <Modal title="Add a workspace" onClose={closeModal}>

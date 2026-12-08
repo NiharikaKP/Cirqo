@@ -14,7 +14,8 @@ export default function AddPeopleModal({ channel, onClose }) {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
 
-  const others = members.filter((member) => member._id !== myId);
+  // Cirqo Bot can't be messaged or added: it only posts.
+  const others = members.filter((member) => member._id !== myId && !member.isBot);
 
   async function pick(person) {
     setError("");

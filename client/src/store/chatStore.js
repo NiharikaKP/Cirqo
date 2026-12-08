@@ -18,6 +18,8 @@ const emptyChat = {
   // The thread open on the right: { parentId, parent, replies, status, error }, or null.
   // It always belongs to the open channel, so it is reset together with it.
   thread: null,
+  // Answers from Cirqo Bot that only I can see (/help, /ask…). Never saved: gone when the channel closes.
+  ephemerals: [],
 };
 
 const typingTimers = new Map(); // userId → timer that removes them from `typing`
@@ -108,6 +110,32 @@ export const useChatStore = create((set, get) => ({
     get().addMessage(message);
   },
 
+  // A slash command. The answer comes back as message:ephemeral or as a normal message.
+  // utcOffset lets the server understand "/remind me at 17:30" in my own time zone.
+  async runCommand(channelId, text) {
+    await emit("command:run", { channelId, text, utcOffset: -new Date().getTimezoneOffset() });
+  },
+
+  // Socket event message:ephemeral. A newer one with the same _id replaces "thinking…".
+  addEphemeral(ephemeral) {
+    if (ephemeral.channelId !== get().channelId) return;
+    const others = get().ephemerals.filter((item) => item._id !== ephemeral._id);
+    const index = get().ephemerals.findIndex((item) => item._id === ephemeral._id);
+    // Replacing keeps its place in the list, so the answer doesn't jump.
+    const ephemerals = index === -1 ? [...others, ephemeral] : get().ephemerals.map((item, i) => (i === index ? ephemeral : item));
+    set({ ephemerals });
+  },
+
+  dismissEphemeral(id) {
+    set({ ephemerals: get().ephemerals.filter((item) => item._id !== id) });
+  },
+
+  // option = index of the poll option. The server sends message:updated to everyone, me included.
+  async votePoll(message, option) {
+    const { poll } = await emit("poll:vote", { messageId: message._id, option });
+    get().patchMessage(message._id, { poll });
+  },
+
   // Socket event message:new. A reply goes to the open thread (if it is that thread), never to the list.
   addMessage(message) {
     const { channelId, parentId, senderId } = message;
@@ -164,7 +192,9 @@ export const useChatStore = create((set, get) => ({
   // Arrow up in an empty composer: edit my newest message.
   editLast() {
     const myId = useAuthStore.getState().user?._id;
-    const last = get().messages.findLast((item) => item.senderId?._id === myId && !item.deletedAt);
+    const last = get().messages.findLast(
+      (item) => item.senderId?._id === myId && !item.deletedAt && (!item.type || item.type === "text")
+    );
     if (last) set({ editingId: last._id });
   },
 

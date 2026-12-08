@@ -296,3 +296,8 @@
     animation-duration: 1ms;
   }
 }
+
+/* Poll bars grow and shrink when votes arrive live. */
+.poll-bar {
+  transition: scale 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}

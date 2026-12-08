@@ -2,10 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import toast from "react-hot-toast";
 import { useAutoHeight } from "../hooks/useAutoHeight";
+import { useCommandMenu } from "../hooks/useCommandMenu";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { useMentionPicker } from "../hooks/useMentionPicker";
 import { useSmartReplies } from "../hooks/useSmartReplies";
 import { useUploads } from "../hooks/useUploads";
+import { COMMANDS, isCommand, meetCommandProvider } from "../lib/commands";
 import { drafts } from "../lib/drafts";
 import { channelTitle } from "../lib/format";
 import { emit } from "../lib/socket";
@@ -15,6 +17,7 @@ import { useWorkspaceStore } from "../store/workspaceStore";
 import Button, { IconButton } from "./Button";
 import ComposerFiles from "./ComposerFiles";
 import EmojiPopover, { preloadEmojiPicker } from "./EmojiPopover";
+import CommandMenu from "./CommandMenu";
 import { AttachIcon, SmileIcon } from "./icons";
 import MentionMenu from "./MentionMenu";
 import SmartReplies from "./SmartReplies";
@@ -24,8 +27,10 @@ const TYPING_REPEAT = 2500; // send typing:start at most this often
 const TYPING_IDLE = 3000; // no key pressed for this long = stopped typing
 
 // The message box of a channel, or of a thread when parentId is set.
-export default function Composer({ channel, parentId }) {
+// Slash commands only work in the channel's box. onMeet runs "/meet google" and "/meet teams".
+export default function Composer({ channel, parentId, onMeet }) {
   const sendMessage = useChatStore((state) => state.sendMessage);
+  const runCommand = useChatStore((state) => state.runCommand);
   const editLast = useChatStore((state) => state.editLast);
   const connected = useChatStore((state) => state.connected);
   const isThread = Boolean(parentId);
@@ -39,6 +44,8 @@ export default function Composer({ channel, parentId }) {
   const dragging = useFileDrop(uploads.add, !isThread);
   const typing = useTypingEvents(channel._id);
   const mentions = useMentionPicker(useMentionPeople(channel));
+  const commands = useCommandMenu(!isThread);
+  const menu = commands.open ? commands : mentions; // at most one of the two lists is open
   const [blocked, setBlocked] = useState(""); // why the toxicity filter refused the last message
   const [sending, setSending] = useState(0); // how many of my messages are still waiting for the server
 
@@ -48,6 +55,8 @@ export default function Composer({ channel, parentId }) {
   const placeholder = isThread ? "Reply…" : `Message ${channelTitle(channel)}`;
   // Suggestions only in the channel (not in threads), and only while the box is empty.
   const smartReplies = useSmartReplies(channel, !isThread && !hasContent);
+  // After "/poll " a line above the box shows how to write the rest.
+  const usage = !isThread ? findUsage(text) : null;
 
   function updateText(value) {
     drafts.set(draftKey, value);
@@ -61,7 +70,9 @@ export default function Composer({ channel, parentId }) {
     const { value, selectionStart } = event.target;
     updateText(value);
     mentions.update(value, selectionStart);
-    if (value.trim()) typing.start();
+    commands.update(value, selectionStart);
+    // Commands are not messages, so the others don't see "typing…" for them.
+    if (value.trim() && !isCommand(value)) typing.start();
     else typing.stop();
   }
 
@@ -70,14 +81,21 @@ export default function Composer({ channel, parentId }) {
     if (!canSend) return;
 
     const sent = text;
-    const attachments = uploads.take();
+    // A command (no files attached): run it instead of sending it. "/meet google|teams" runs here
+    // in the browser, still inside the key press, so the new tab or Google's popup is allowed.
+    const command = !isThread && isCommand(sent) && uploads.files.length === 0;
+    const meetProvider = command ? meetCommandProvider(sent) : null;
+    const attachments = command ? [] : uploads.take();
     updateText("");
     mentions.close();
+    commands.close();
     typing.stop();
     inputRef.current.focus();
+    if (meetProvider && onMeet) return onMeet(meetProvider);
     setSending((count) => count + 1);
     try {
-      await sendMessage(channel._id, sent, attachments, parentId);
+      if (command) await runCommand(channel._id, sent);
+      else await sendMessage(channel._id, sent, attachments, parentId);
     } catch (error) {
       // Give everything back, in front of anything added in the meantime.
       uploads.putBack(attachments);
@@ -94,6 +112,7 @@ export default function Composer({ channel, parentId }) {
   // Enter sends, Shift+Enter makes a new line. isComposing: Enter only confirms a word
   // in Hindi, Japanese and other input methods. The "@" list gets the keys first.
   function handleKeyDown(event) {
+    if (commands.onKeyDown(event, insertCommand)) return;
     if (mentions.onKeyDown(event, insertMention)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) handleSubmit(event);
     if (event.key === "ArrowUp" && text === "" && !isThread) {
@@ -140,6 +159,11 @@ export default function Composer({ channel, parentId }) {
     replaceText(reply, reply.length);
   }
 
+  function insertCommand(command) {
+    const value = commands.pick(command);
+    replaceText(value, value.length);
+  }
+
   function insertMention(person) {
     const { value, cursor } = mentions.pick(person, text);
     replaceText(value, cursor);
@@ -148,8 +172,15 @@ export default function Composer({ channel, parentId }) {
   return (
     <>
       <form onSubmit={handleSubmit} className="relative px-5 pb-5">
-        {mentions.open ? (
+        {commands.open ? (
+          <CommandMenu id={menuId} matches={commands.matches} active={commands.active} onPick={insertCommand} />
+        ) : mentions.open ? (
           <MentionMenu id={menuId} matches={mentions.matches} active={mentions.active} onPick={insertMention} />
+        ) : null}
+        {usage ? (
+          <p className="mb-2 truncate pl-4 text-sm text-ink-soft">
+            <span className="font-semibold text-ink">/{usage.name}</span> {usage.hint}
+          </p>
         ) : null}
         <SmartReplies replies={smartReplies} onPick={pickSmartReply} />
         <div
@@ -174,14 +205,20 @@ export default function Composer({ channel, parentId }) {
               value={text}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
-              onSelect={(event) => mentions.update(event.target.value, event.target.selectionStart)}
-              onBlur={mentions.close}
+              onSelect={(event) => {
+                mentions.update(event.target.value, event.target.selectionStart);
+                commands.update(event.target.value, event.target.selectionStart);
+              }}
+              onBlur={() => {
+                mentions.close();
+                commands.close();
+              }}
               onPaste={handlePaste}
               role="combobox"
               aria-autocomplete="list"
-              aria-expanded={mentions.open}
-              aria-controls={mentions.open ? menuId : undefined}
-              aria-activedescendant={mentions.open ? `${menuId}-${mentions.active}` : undefined}
+              aria-expanded={menu.open}
+              aria-controls={menu.open ? menuId : undefined}
+              aria-activedescendant={menu.open ? `${menuId}-${menu.active}` : undefined}
               className="min-w-0 flex-1 resize-none bg-transparent py-2 outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
             />
             {left <= 400 ? <span className="py-2 text-sm text-ink-soft">{left}</span> : null}
@@ -227,6 +264,13 @@ export default function Composer({ channel, parentId }) {
   );
 }
 
+// "/poll Wh" → the poll command, so its usage can be shown. Only for commands that take more text.
+function findUsage(text) {
+  const match = text.match(/^\/(\S+)\s/);
+  const command = match && COMMANDS.find((item) => item.name === match[1].toLowerCase());
+  return command?.hint ? command : null;
+}
+
 // Who can be mentioned here: only people who can read the channel (the server checks the same).
 function useMentionPeople(channel) {
   const members = useWorkspaceStore((state) => state.members);
@@ -236,7 +280,7 @@ function useMentionPeople(channel) {
     let people = members;
     if (channel.type === "private") people = members.filter((member) => channel.memberIds?.includes(member._id));
     if (channel.type === "dm") people = members.filter((member) => member._id === channel.otherUser._id);
-    return people.filter((person) => person._id !== myId);
+    return people.filter((person) => person._id !== myId && !person.isBot);
   }, [members, channel, myId]);
 }
 

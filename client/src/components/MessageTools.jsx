@@ -6,7 +6,7 @@ const QUICK_EMOJIS = ["👍", "❤️", "😂"];
 
 // The small toolbar of a message. index.css decides when it is visible (.message-tools).
 // onReply is missing inside a thread: replies can't have replies.
-export default function MessageTools({ open, isMine, onReply, onReact, onMoreEmojis, onEdit, onDelete }) {
+export default function MessageTools({ open, canEdit, canDelete, onReply, onReact, onMoreEmojis, onEdit, onDelete }) {
   return (
     <div
       role="group"
@@ -32,15 +32,15 @@ export default function MessageTools({ open, isMine, onReply, onReact, onMoreEmo
           <ThreadIcon />
         </IconButton>
       ) : null}
-      {isMine ? (
-        <>
-          <IconButton label="Edit message" onClick={onEdit} className="press">
-            <EditIcon />
-          </IconButton>
-          <IconButton label="Delete message" onClick={onDelete} className="press hover:text-danger">
-            <TrashIcon />
-          </IconButton>
-        </>
+      {canEdit ? (
+        <IconButton label="Edit message" onClick={onEdit} className="press">
+          <EditIcon />
+        </IconButton>
+      ) : null}
+      {canDelete ? (
+        <IconButton label="Delete message" onClick={onDelete} className="press hover:text-danger">
+          <TrashIcon />
+        </IconButton>
       ) : null}
     </div>
   );

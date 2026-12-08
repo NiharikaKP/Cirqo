@@ -131,3 +131,42 @@ export const AtIcon = (props) => (
     <path d="M11.8 6.2v3.9a1.9 1.9 0 0 0 3.7.5A6.5 6.5 0 1 0 12.6 14.4" />
   </Icon>
 );
+
+// Video camera: the Meet button and meeting cards
+export const VideoIcon = (props) => (
+  <Icon {...props}>
+    <rect x="2" y="4.5" width="10" height="9" rx="2" />
+    <path d="m12 8 4-2.3v6.6L12 10" />
+  </Icon>
+);
+
+// Cirqo Bot's face
+export const BotIcon = (props) => (
+  <Icon {...props}>
+    <rect x="3" y="5.5" width="12" height="9" rx="2.5" />
+    <path d="M9 5.5V3M7 9.5v.5M11 9.5v.5M7 12h4" />
+  </Icon>
+);
+
+// Workspace settings
+export const GearIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="9" r="2.3" />
+    <path d="M9 2.5v1.8M9 13.7v1.8M15.5 9h-1.8M4.3 9H2.5M13.6 4.4l-1.3 1.3M5.7 12.3l-1.3 1.3M13.6 13.6l-1.3-1.3M5.7 5.7 4.4 4.4" />
+  </Icon>
+);
+
+// Eye with a line through it: "Only visible to you"
+export const EyeOffIcon = (props) => (
+  <Icon {...props}>
+    <path d="M2.5 9s2.4-4.5 6.5-4.5S15.5 9 15.5 9s-2.4 4.5-6.5 4.5S2.5 9 2.5 9Z" />
+    <circle cx="9" cy="9" r="1.8" />
+    <path d="m3 15 12-12" />
+  </Icon>
+);
+
+export const CheckIcon = (props) => (
+  <Icon {...props}>
+    <path d="m4 9.5 3.2 3L14 5.5" />
+  </Icon>
+);

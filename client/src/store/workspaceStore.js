@@ -154,6 +154,27 @@ export const useWorkspaceStore = create((set, get) => ({
     if (belongsHere) get().saveChannel(channel);
   },
 
+  // Socket event channel:updated (the topic changed).
+  updateChannel({ channelId, topic }) {
+    const update = (item) => (item._id === channelId ? { ...item, topic } : item);
+    set({ channels: get().channels.map(update), dms: get().dms.map(update) });
+  },
+
+  // Webhooks (workspace admins). The token is only returned once, when it is created.
+  async listWebhooks() {
+    const { data } = await api.get(`/workspaces/${get().workspaceId}/webhooks`);
+    return data;
+  },
+
+  async createWebhook(channelId, name) {
+    const { data } = await api.post(`/workspaces/${get().workspaceId}/webhooks`, { channelId, name });
+    return data;
+  },
+
+  async deleteWebhook(webhookId) {
+    await api.delete(`/workspaces/${get().workspaceId}/webhooks/${webhookId}`);
+  },
+
   // Socket event unread:update
   addUnread(channelId) {
     get().setUnread(channelId, (count) => count + 1);

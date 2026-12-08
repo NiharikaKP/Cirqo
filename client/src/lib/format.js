@@ -36,6 +36,9 @@ export function continuesGroup(message, previous) {
   return (
     !startsNewDay(message, previous) &&
     message.senderId?._id === previous.senderId?._id &&
+    message.botName === previous.botName && // two webhooks both post as Cirqo Bot
+    message.type !== "system" &&
+    previous.type !== "system" &&
     differenceInMinutes(new Date(message.createdAt), new Date(previous.createdAt)) < GROUP_MINUTES
   );
 }

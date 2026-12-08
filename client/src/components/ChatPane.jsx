@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMarkRead } from "../hooks/useMarkRead";
+import { useMeet } from "../hooks/useMeet";
 import { getErrorMessage } from "../lib/api";
 import { useChatStore } from "../store/chatStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
@@ -34,6 +35,10 @@ export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
   // Opening the channel marks it as read within a moment. Catch me up needs what it was before.
   const [readBefore] = useState(() => ({ at: channel.lastReadAt, unread: channel.unreadCount }));
   useMarkRead(channel);
+  const meet = useMeet(channel);
+  // Cirqo Bot only sends reminders into its DM. It can't read anything sent there.
+  const isBotDm = channel.type === "dm" && channel.otherUser.isBot;
+  const canMeet = channel.isMember && !isBotDm;
 
   const openThread = useCallback((message) => setParams({ thread: message._id }), [setParams]);
   const closeThread = useCallback(() => setParams({}), [setParams]);
@@ -81,6 +86,7 @@ export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
           onAddPeople={() => setAddPeople(true)}
           onCatchUp={() => setCatchUp(true)}
           onSearch={onSearch}
+          onMeet={canMeet ? meet.start : null}
         />
         <MessageList
           channel={channel}
@@ -90,7 +96,15 @@ export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
           onJumped={clearJump}
         />
         <TypingIndicator />
-        {channel.isMember ? <Composer channel={channel} /> : <JoinBar channel={channel} />}
+        {isBotDm ? (
+          <p className="mx-5 mb-5 rounded-3xl bg-raised px-5 py-3 text-ink-soft">
+            Cirqo Bot sends your reminders here. To talk to it, type /help in any channel.
+          </p>
+        ) : channel.isMember ? (
+          <Composer channel={channel} onMeet={meet.start} />
+        ) : (
+          <JoinBar channel={channel} />
+        )}
       </div>
 
       {threadId ? (
@@ -108,6 +122,7 @@ export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
         <LeaveModal channel={channel} onLeave={leave} onClose={() => setConfirmLeave(false)} />
       ) : null}
       {addPeople ? <AddPeopleModal channel={channel} onClose={() => setAddPeople(false)} /> : null}
+      {meet.modal}
       {catchUp ? <CatchUpModal channel={channel} readBefore={readBefore} onClose={() => setCatchUp(false)} /> : null}
     </div>
   );

@@ -6,6 +6,7 @@ import { channelTitle, continuesGroup, formatDay, startsNewDay } from "../lib/fo
 import { useAuthStore } from "../store/authStore";
 import { useChatStore } from "../store/chatStore";
 import Button from "./Button";
+import EphemeralMessage from "./EphemeralMessage";
 import { ArrowDownIcon } from "./icons";
 import Message from "./Message";
 
@@ -45,6 +46,8 @@ function ScrollArea({ channel, onInvite, onOpenThread, jumpTo, onJumped }) {
   const hasMore = useChatStore((state) => state.hasMore);
   const olderStatus = useChatStore((state) => state.olderStatus);
   const loadOlder = useChatStore((state) => state.loadOlder);
+  const ephemerals = useChatStore((state) => state.ephemerals);
+  const dismissEphemeral = useChatStore((state) => state.dismissEphemeral);
   const myId = useAuthStore((state) => state.user?._id);
   const { onDelete, onMoreEmojis, pickerMessageId, dialogs } = useMessageDialogs();
 
@@ -90,6 +93,12 @@ function ScrollArea({ channel, onInvite, onOpenThread, jumpTo, onJumped }) {
     observer.observe(contentRef.current);
     return () => observer.disconnect();
   }, []);
+
+  // A new answer from Cirqo Bot is the reply to something I just did, so show it.
+  const ephemeralCount = ephemerals.length;
+  useEffect(() => {
+    if (ephemeralCount > 0) scrollToBottom();
+  }, [ephemeralCount]);
 
   // Scroll to a message from search. If it isn't loaded yet, load older pages until it is.
   useEffect(() => {
@@ -151,6 +160,12 @@ function ScrollArea({ channel, onInvite, onOpenThread, jumpTo, onJumped }) {
                   onOpenThread={onOpenThread}
                 />
               </Fragment>
+            ))}
+          </ul>
+          {/* Below all messages, because they answer what I did just now. aria-live reads answers aloud. */}
+          <ul aria-live="polite">
+            {ephemerals.map((ephemeral) => (
+              <EphemeralMessage key={ephemeral._id} ephemeral={ephemeral} onDismiss={dismissEphemeral} />
             ))}
           </ul>
         </div>

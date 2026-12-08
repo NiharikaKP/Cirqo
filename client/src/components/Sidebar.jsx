@@ -3,7 +3,7 @@ import { useAuthStore } from "../store/authStore";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import Avatar from "./Avatar";
 import { IconButton } from "./Button";
-import { ChannelIcon, InviteIcon, LogoutIcon, PlusIcon, SearchIcon } from "./icons";
+import { ChannelIcon, GearIcon, InviteIcon, LogoutIcon, PlusIcon, SearchIcon } from "./icons";
 import OnlineDot from "./OnlineDot";
 import UnreadBadge from "./UnreadBadge";
 
@@ -16,10 +16,13 @@ export default function Sidebar({
   onBrowse,
   onCreateChannel,
   onNewDm,
+  onIntegrations,
 }) {
   const channels = useWorkspaceStore((state) => state.channels);
   const dms = useWorkspaceStore((state) => state.dms);
   const onlineIds = useWorkspaceStore((state) => state.onlineIds);
+  const myId = useAuthStore((state) => state.user?._id);
+  const isAdmin = useWorkspaceStore((state) => state.members.some((m) => m._id === myId && m.role === "admin"));
   // Joined channels, plus the one we are only looking at.
   const visible = channels.filter((channel) => channel.isMember || channel._id === channelId);
 
@@ -29,6 +32,11 @@ export default function Sidebar({
         <h1 title={workspace.name} className="min-w-0 flex-1 truncate text-xl font-semibold">
           {workspace.name}
         </h1>
+        {isAdmin ? (
+          <IconButton label="Integrations" onClick={onIntegrations}>
+            <GearIcon />
+          </IconButton>
+        ) : null}
         <IconButton label="Invite people" onClick={onInvite}>
           <InviteIcon />
         </IconButton>

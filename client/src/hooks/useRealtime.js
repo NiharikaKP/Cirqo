@@ -40,6 +40,8 @@ export function useRealtime() {
     socket.on("message:deleted", (deleted) => useChatStore.getState().removeMessage(deleted));
     socket.on("reaction:updated", (update) => useChatStore.getState().setReactions(update));
     socket.on("channel:new", (channel) => useWorkspaceStore.getState().addChannel(channel));
+    socket.on("channel:updated", (update) => useWorkspaceStore.getState().updateChannel(update));
+    socket.on("message:ephemeral", (ephemeral) => useChatStore.getState().addEphemeral(ephemeral));
     socket.on("unread:update", ({ channelId }) => useWorkspaceStore.getState().addUnread(channelId));
     socket.on("mention:new", showMentionToast);
     socket.on("typing:update", (update) => {
