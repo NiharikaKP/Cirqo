@@ -62,7 +62,8 @@ function on(socket, event, handler) {
       const result = await handler(payload);
       ack({ ok: true, ...result });
     } catch (err) {
-      ack({ error: describeError(err).message });
+      const { message, extra } = describeError(err);
+      ack({ ...extra, error: message });
     }
   });
 }

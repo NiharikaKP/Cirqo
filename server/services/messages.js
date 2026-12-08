@@ -8,6 +8,7 @@ import { findMentionedIds } from "../utils/mentions.js";
 import { asEmoji, asId, asText } from "../utils/validate.js";
 import { getJoinedChannel, getMessage } from "./access.js";
 import { queueEmbedding } from "./embeddings.js";
+import { checkModeration } from "./moderation.js";
 import { emitTo, rooms, toPlain } from "./realtime.js";
 
 const MAX_TEXT = 4000;
@@ -24,10 +25,13 @@ export async function createMessage({ sender, channelId, text, attachments, pare
   const isReply = parentId !== undefined && parentId !== null;
   const cleanParentId = isReply ? asId(parentId, "message") : null;
 
-  // The two lookups don't depend on each other, so they run at the same time.
+  // The lookups and the moderation check don't depend on each other, so they run at the same time:
+  // the AI check (up to 3 s) then costs no extra time on top of the database round trips.
+  // If any of them fails, nothing is saved.
   const [channel, parent] = await Promise.all([
     getJoinedChannel(channelId, sender._id),
     isReply ? Message.findById(cleanParentId).populate("senderId", "name avatar") : null,
+    checkModeration(cleanText),
   ]);
   if (isReply) checkParent(parent, channel);
 
@@ -79,7 +83,7 @@ export async function editMessage({ user, messageId, text }) {
   if (!message.senderId.equals(user._id)) throw new HttpError(403, "You can only edit your own messages");
 
   const cleanText = checkText(text, message.attachments);
-  const mentions = await findMentions(channel, cleanText);
+  const [mentions] = await Promise.all([findMentions(channel, cleanText), checkModeration(cleanText)]);
 
   // deletedAt is in the filter: if the message is deleted at the same moment, deleting wins.
   const saved = await Message.findOneAndUpdate(

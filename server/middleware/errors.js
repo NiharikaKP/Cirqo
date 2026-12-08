@@ -6,6 +6,7 @@ export function notFound(req, res) {
 }
 
 // Picks the status and the sentence to show for any error. Used by REST and by sockets.
+// extra = more fields an HttpError asked for, e.g. { moderation: true }.
 export function describeError(err) {
   let status = err.status || 500;
   let message = err.message;
@@ -33,7 +34,8 @@ export function describeError(err) {
     message = "Something went wrong on the server";
   }
 
-  return { status, message };
+  const extra = err instanceof HttpError ? err.extra : {};
+  return { status, message, extra };
 }
 
 // Express 5 sends every error thrown in a route (sync or async) here.
@@ -41,6 +43,6 @@ export function describeError(err) {
 export function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
 
-  const { status, message } = describeError(err);
-  res.status(status).json({ error: message });
+  const { status, message, extra } = describeError(err);
+  res.status(status).json({ ...extra, error: message });
 }

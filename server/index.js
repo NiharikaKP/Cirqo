@@ -1,4 +1,4 @@
-import { PORT } from "./config/env.js"; // must be the first import: it loads .env
+import { MODERATION_TIMEOUT_MS, PORT, features } from "./config/env.js"; // must be the first import: it loads .env
 import http from "node:http";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
@@ -17,4 +17,12 @@ try {
   process.exit(1);
 }
 
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  // One line that says which optional features are switched on by the env vars (see PLAN.md).
+  const onOff = (on) => (on ? "on" : "off");
+  console.log(
+    `Optional features: AI ${onOff(features.ai)}, Google sign-in ${onOff(features.googleSignIn)}, moderation ${onOff(features.moderation)}` +
+      (features.moderation ? ` (waits up to ${MODERATION_TIMEOUT_MS / 1000} s)` : "")
+  );
+});

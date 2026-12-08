@@ -24,3 +24,18 @@ export const PORT = process.env.PORT || 5000;
 export const CLIENT_URLS = process.env.CLIENT_URL.split(",")
   .map((url) => url.trim().replace(/\/$/, ""))
   .filter(Boolean);
+
+// Optional features (PLAN.md: they switch themselves on from their env vars, and never break the app).
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || "";
+
+// How long a message may wait for the toxicity filter. Gemini's free tier is sometimes slow,
+// so this can be raised for a demo (e.g. 8000). Kept between 1 and 10 seconds; default 3 s (PLAN.md).
+const timeout = Number(process.env.MODERATION_TIMEOUT_MS);
+export const MODERATION_TIMEOUT_MS = Number.isFinite(timeout) && timeout >= 1000 ? Math.min(timeout, 10_000) : 3000;
+
+export const features = {
+  ai: Boolean(process.env.AI_URL && process.env.AI_KEY),
+  googleSignIn: Boolean(GOOGLE_CLIENT_ID),
+  // Moderation needs the AI service too.
+  moderation: process.env.MODERATION_ENABLED === "true" && Boolean(process.env.AI_URL && process.env.AI_KEY),
+};
