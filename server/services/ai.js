@@ -55,6 +55,12 @@ export async function smartReplies(channel, me, messages) {
   return Array.isArray(data.replies) ? data.replies.filter((reply) => typeof reply === "string").slice(0, 3) : [];
 }
 
+// /ask: answers a question from the given messages ([{ sender, text, time, channel }]). Returns the answer.
+export async function ask(question, me, messages) {
+  const data = await callAi("/ask", { question, me, messages }, SUMMARY_TIMEOUT);
+  return data.answer;
+}
+
 // Asks whether a message must be blocked. Returns { flagged, category, reason }.
 // The timeout is short on purpose: sending a message must never wait long for this.
 export async function moderate(text, timeout) {

@@ -6,6 +6,7 @@ import aiRoutes from "./routes/aiRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import channelRoutes from "./routes/channelRoutes.js";
 import dmRoutes from "./routes/dmRoutes.js";
+import hookRoutes from "./routes/hookRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import presenceRoutes from "./routes/presenceRoutes.js";
 import searchRoutes from "./routes/searchRoutes.js";
@@ -31,6 +32,7 @@ app.use("/api/presence", presenceRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/hooks", hookRoutes);
 
 // These two must stay last.
 app.use(notFound);

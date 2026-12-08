@@ -1,12 +1,13 @@
 // Everything that changes messages. createMessage is used by both POST /channels/:id/messages
 // and the message:send socket event, so both follow the same rules.
 import Message from "../models/Message.js";
-import User from "../models/User.js";
+import User, { SENDER_FIELDS } from "../models/User.js";
 import Workspace from "../models/Workspace.js";
 import HttpError from "../utils/HttpError.js";
 import { findMentionedIds } from "../utils/mentions.js";
 import { asEmoji, asId, asText } from "../utils/validate.js";
 import { getJoinedChannel, getMessage } from "./access.js";
+import { getBot } from "./bot.js";
 import { queueEmbedding } from "./embeddings.js";
 import { checkModeration } from "./moderation.js";
 import { emitTo, rooms, toPlain } from "./realtime.js";
@@ -19,7 +20,9 @@ const MAX_TRIES = 5; // saving a reaction
 
 // sender = { _id, name, avatar } of the logged-in user.
 // parentId = the top-level message this one replies to, or null/undefined for a normal message.
-export async function createMessage({ sender, channelId, text, attachments, parentId }) {
+// type, poll and meeting are only passed by our own code (slash commands, the Meet button),
+// never taken from what a client sends.
+export async function createMessage({ sender, channelId, text, attachments, parentId, type = "text", poll, meeting }) {
   const cleanAttachments = checkAttachments(attachments);
   const cleanText = checkText(text, cleanAttachments);
   const isReply = parentId !== undefined && parentId !== null;
@@ -30,8 +33,9 @@ export async function createMessage({ sender, channelId, text, attachments, pare
   // If any of them fails, nothing is saved.
   const [channel, parent] = await Promise.all([
     getJoinedChannel(channelId, sender._id),
-    isReply ? Message.findById(cleanParentId).populate("senderId", "name avatar") : null,
-    checkModeration(cleanText),
+    isReply ? Message.findById(cleanParentId).populate("senderId", SENDER_FIELDS) : null,
+    // A meeting's text is written by us around a checked link, so there is nothing to moderate.
+    type === "meeting" ? null : checkModeration(cleanText),
   ]);
   if (isReply) checkParent(parent, channel);
 
@@ -46,9 +50,12 @@ export async function createMessage({ sender, channelId, text, attachments, pare
     attachments: cleanAttachments,
     parentId: cleanParentId,
     mentions,
+    type,
+    poll,
+    meeting,
   });
 
-  // Same shape as populate("senderId", "name avatar"), without asking the database again.
+  // Same shape as populate("senderId", SENDER_FIELDS), without asking the database again.
   const message = toPlain({ ...saved.toJSON(), senderId: sender });
   emitTo(rooms.channel(channel._id), "message:new", message);
 
@@ -57,18 +64,49 @@ export async function createMessage({ sender, channelId, text, attachments, pare
     const updatedParent = await Message.findByIdAndUpdate(parent._id, { $inc: { replyCount: 1 } }, { new: true });
     emitTo(rooms.channel(channel._id), "message:updated", { ...updatedParent.toJSON(), senderId: parent.senderId });
   } else {
-    // Everyone else in the channel, also when they are looking at another one.
     // Replies are not counted as unread (see CLAUDE.md, Threads).
-    const others = channel.members.filter((member) => !member.userId.equals(sender._id));
-    if (others.length > 0) {
-      const userRooms = others.map((member) => rooms.user(member.userId));
-      emitTo(userRooms, "unread:update", { channelId: channel._id });
-    }
+    announceUnread(channel, sender._id);
   }
 
   notifyMentioned(message, sender, mentions);
   queueEmbedding(message);
   return message;
+}
+
+// A message from Cirqo Bot: a reminder in a DM, or a webhook post (botName = the webhook's name).
+// The bot doesn't need to be a member of the channel: only our own code calls this.
+export async function createBotMessage({ channel, text, botName = "" }) {
+  const bot = getBot();
+  const cleanText = checkText(text, []);
+  const mentions = await findMentions(channel, cleanText);
+
+  const saved = await Message.create({
+    channelId: channel._id,
+    workspaceId: channel.workspaceId,
+    senderId: bot._id,
+    text: cleanText,
+    botName,
+    mentions,
+  });
+
+  const message = toPlain({ ...saved.toJSON(), senderId: bot });
+  emitTo(rooms.channel(channel._id), "message:new", message);
+  announceUnread(channel, bot._id);
+  notifyMentioned(message, { _id: bot._id, name: botName || bot.name }, mentions);
+  queueEmbedding(message);
+  return message;
+}
+
+// Everyone else in the channel gets unread:update, also when they are looking at another one.
+function announceUnread(channel, senderId) {
+  const others = channel.members.filter((member) => !member.userId.equals(senderId));
+  if (others.length > 0) {
+    emitTo(
+      others.map((member) => rooms.user(member.userId)),
+      "unread:update",
+      { channelId: channel._id }
+    );
+  }
 }
 
 // A reply must belong to a top-level message of the same channel that still exists.
@@ -81,6 +119,8 @@ function checkParent(parent, channel) {
 export async function editMessage({ user, messageId, text }) {
   const { message, channel } = await getMessage(messageId, user._id);
   if (!message.senderId.equals(user._id)) throw new HttpError(403, "You can only edit your own messages");
+  // Polls, meetings and topic changes are cards built from their own fields, not from the text.
+  if (message.type && message.type !== "text") throw new HttpError(400, "This kind of message can't be edited");
 
   const cleanText = checkText(text, message.attachments);
   const [mentions] = await Promise.all([findMentions(channel, cleanText), checkModeration(cleanText)]);
@@ -122,7 +162,7 @@ export async function deleteMessage({ user, messageId }) {
   if (parentId) {
     const parent = await Message.findByIdAndUpdate(parentId, { $inc: { replyCount: -1 } }, { new: true }).populate(
       "senderId",
-      "name avatar"
+      SENDER_FIELDS
     );
     if (parent) emitTo(rooms.channel(channelId), "message:updated", parent);
   }
@@ -150,6 +190,40 @@ export async function toggleReaction({ user, messageId, emoji }) {
     }
   }
   throw new HttpError(409, "Too many people reacted at once. Try again");
+}
+
+// poll:vote. option = index of the option. Voting for my current option takes my vote back,
+// another option moves it there. Same "only save if unchanged, else retry" idea as reactions.
+export async function votePoll({ user, messageId, option }) {
+  for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
+    const { message } = await getMessage(messageId, user._id);
+    if (message.type !== "poll") throw new HttpError(400, "This message is not a poll");
+    if (!Number.isInteger(option) || option < 0 || option >= message.poll.options.length) {
+      throw new HttpError(400, "Pick one of the poll's options");
+    }
+
+    const options = withVote(message.poll.options, option, user._id);
+    const saved = await Message.findOneAndUpdate(
+      { _id: message._id, deletedAt: null, updatedAt: message.updatedAt },
+      { $set: { "poll.options": options } },
+      { new: true }
+    ).populate("senderId", SENDER_FIELDS);
+    if (saved) {
+      emitTo(rooms.channel(saved.channelId), "message:updated", saved);
+      return toPlain(saved.poll);
+    }
+  }
+  throw new HttpError(409, "Too many people voted at once. Try again");
+}
+
+// One vote per person: I'm removed from every option, and added to the chosen one
+// unless I had already voted for it (then clicking it again removes my vote).
+function withVote(options, index, userId) {
+  const hadVoted = options[index].userIds.some((id) => id.equals(userId));
+  return options.map((item, i) => {
+    const others = item.userIds.filter((id) => !id.equals(userId));
+    return { text: item.text, userIds: i === index && !hadVoted ? [...others, userId] : others };
+  });
 }
 
 // Returns the ids of the people mentioned in the text.

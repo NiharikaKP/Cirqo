@@ -20,6 +20,8 @@ export async function openDm(req, res) {
   if (!otherUser || !findMember(workspace, userId)) {
     throw new HttpError(404, "This person is not in the workspace");
   }
+  // Cirqo Bot opens its own DM to send reminders. Nobody can start one with it: it wouldn't answer.
+  if (otherUser.isBot) throw new HttpError(400, "Cirqo Bot can't receive messages. Try /help in a channel");
 
   // Sorting makes the key the same, no matter which of the two opens the DM.
   const dmKey = [req.userId, userId].sort().join(":");

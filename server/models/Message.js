@@ -15,6 +15,25 @@ const messageSchema = new mongoose.Schema(
     deletedAt: { type: Date, default: null },
     // 768 numbers used by semantic search (Phase 4). Big, so queries skip it unless asked.
     embedding: { type: [Number], select: false, default: undefined },
+    // "text" = normal message, "system" = e.g. a topic change, "poll" and "meeting" = shown as cards.
+    type: { type: String, enum: ["text", "system", "poll", "meeting"], default: "text" },
+    botName: { type: String, default: "" }, // a webhook posts as Cirqo Bot under its own name
+    // Polls: the question and the options are also written in `text`, so search, Catch me up and
+    // moderation work on polls without knowing about them. userIds = who voted for that option.
+    poll: {
+      type: { _id: false, options: [{ _id: false, text: String, userIds: [{ type: mongoose.ObjectId, ref: "User" }] }] },
+      default: undefined,
+    },
+    meeting: {
+      type: {
+        _id: false,
+        provider: { type: String, enum: ["google_meet", "teams"] },
+        url: String,
+        title: String,
+        startedBy: { type: mongoose.ObjectId, ref: "User" },
+      },
+      default: undefined,
+    },
   },
   { timestamps: true, versionKey: false }
 );

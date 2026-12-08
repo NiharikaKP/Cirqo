@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Channel from "../models/Channel.js";
 import Workspace from "../models/Workspace.js";
 import { getWorkspace } from "../services/access.js";
+import { getBot } from "../services/bot.js";
 import { toChannelView } from "../services/channels.js";
 import { isOnline } from "../services/presence.js";
 import { addUserToRoom, emitTo, rooms } from "../services/realtime.js";
@@ -29,7 +30,11 @@ export async function createWorkspace(req, res) {
     _id: workspaceId,
     name,
     ownerId: req.userId,
-    members: [{ userId: req.userId, role: "admin" }],
+    // Cirqo Bot is in every workspace: it answers commands and sends reminders.
+    members: [
+      { userId: req.userId, role: "admin" },
+      { userId: getBot()._id, role: "member" },
+    ],
   });
 
   addUserToRoom(req.userId, rooms.workspace(workspaceId));
@@ -78,7 +83,7 @@ export async function joinWorkspace(req, res) {
 // GET /api/workspaces/:id/members
 export async function listMembers(req, res) {
   const workspace = await getWorkspace(req.params.id, req.userId);
-  await workspace.populate("members.userId", "name email avatar");
+  await workspace.populate("members.userId", "name email avatar isBot");
 
   const members = workspace.members
     .filter((member) => member.userId) // a deleted account populates as null
@@ -88,6 +93,7 @@ export async function listMembers(req, res) {
       email: user.email,
       avatar: user.avatar,
       role,
+      isBot: user.isBot,
     }));
   res.json(members);
 }

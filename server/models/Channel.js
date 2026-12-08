@@ -15,6 +15,7 @@ const channelSchema = new mongoose.Schema(
     // "<smallerUserId>:<largerUserId>", only set for DMs. sparse = channels without it are ignored.
     dmKey: { type: String, unique: true, sparse: true },
     createdBy: { type: mongoose.ObjectId, ref: "User", required: true },
+    topic: { type: String, default: "", maxlength: 250 }, // set with /topic, shown in the header
   },
   { timestamps: true, versionKey: false }
 );

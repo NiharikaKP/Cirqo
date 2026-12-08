@@ -18,6 +18,13 @@ export async function getWorkspace(workspaceId, userId) {
   return workspace;
 }
 
+// For webhooks and other workspace settings: only admins.
+export async function getAdminWorkspace(workspaceId, userId) {
+  const workspace = await getWorkspace(workspaceId, userId);
+  if (findMember(workspace, userId).role !== "admin") throw new HttpError(403, "Only workspace admins can do this");
+  return workspace;
+}
+
 // For reading: public channels are open to the whole workspace, private channels and DMs
 // only to their members.
 export async function getChannel(channelId, userId) {

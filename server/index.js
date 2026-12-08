@@ -2,6 +2,8 @@ import { MODERATION_TIMEOUT_MS, PORT, features } from "./config/env.js"; // must
 import http from "node:http";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
+import { ensureBot } from "./services/bot.js";
+import { startReminderScheduler } from "./services/reminders.js";
 import { createSocketServer } from "./sockets/index.js";
 
 // Last safety net: log unexpected promise errors instead of crashing the server.
@@ -12,10 +14,12 @@ createSocketServer(server);
 
 try {
   await connectDB();
+  await ensureBot(); // Cirqo Bot must exist (and be in every workspace) before anyone uses a command
 } catch (err) {
   console.error("Could not connect to MongoDB:", err.message);
   process.exit(1);
 }
+startReminderScheduler();
 
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

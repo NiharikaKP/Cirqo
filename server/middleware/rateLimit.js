@@ -25,6 +25,16 @@ export const aiLimiter = rateLimit({
   handler: tooMany("You're using AI features very fast. Please wait a minute"),
 });
 
+// Incoming webhooks: counted per webhook URL, so one noisy script can't flood a channel.
+export const hookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.params.token,
+  handler: tooMany("This webhook is posting too fast. Please wait a minute"),
+});
+
 // Login and register: slows down password guessing. Only failed attempts count,
 // so many students behind one college IP can still log in normally.
 export const authLimiter = rateLimit({

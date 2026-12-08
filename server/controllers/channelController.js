@@ -1,5 +1,6 @@
 import Channel from "../models/Channel.js";
 import Message from "../models/Message.js";
+import { SENDER_FIELDS } from "../models/User.js";
 import { findMember, getChannel, getJoinedChannel, getWorkspace } from "../services/access.js";
 import { toChannelView } from "../services/channels.js";
 import { createMessage } from "../services/messages.js";
@@ -78,7 +79,7 @@ export async function listMessages(req, res) {
   const messages = await Message.find(filter)
     .sort({ _id: -1 })
     .limit(limit)
-    .populate("senderId", "name avatar");
+    .populate("senderId", SENDER_FIELDS);
   res.json(messages.reverse());
 }
 

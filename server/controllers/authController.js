@@ -51,9 +51,10 @@ export async function login(req, res) {
   if (!email || !password) throw new HttpError(400, "Enter your email and password");
 
   const user = await User.findOne({ email }).select("+passwordHash");
-  // Signed up with Google and never set a password: tell them how to get in.
-  if (user && !user.passwordHash) throw new HttpError(401, GOOGLE_ONLY);
-  const matches = user ? await bcrypt.compare(password, user.passwordHash) : false;
+  // Signed up with Google and never set a password: tell them how to get in. (Cirqo Bot has no
+  // password either, but it can never log in, so it gets the normal answer.)
+  if (user && !user.passwordHash && !user.isBot) throw new HttpError(401, GOOGLE_ONLY);
+  const matches = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
 
   // Same message for both cases, so nobody can find out which emails are registered.
   if (!matches) throw new HttpError(401, "Wrong email or password");

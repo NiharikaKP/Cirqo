@@ -1,7 +1,8 @@
 import { describeError } from "../middleware/errors.js";
 import { getChannel, getJoinedChannel } from "../services/access.js";
 import { markRead } from "../services/channels.js";
-import { createMessage, deleteMessage, editMessage, toggleReaction } from "../services/messages.js";
+import { runCommand } from "../services/commands.js";
+import { createMessage, deleteMessage, editMessage, toggleReaction, votePoll } from "../services/messages.js";
 import { rooms } from "../services/realtime.js";
 import { asId } from "../utils/validate.js";
 
@@ -36,6 +37,13 @@ export function registerChatHandlers(socket) {
   });
 
   on(socket, "channel:read", ({ channelId }) => markRead(channelId, userId));
+
+  // Slash commands. Their answers arrive as message:ephemeral or as normal messages.
+  on(socket, "command:run", ({ channelId, text, utcOffset }) => runCommand({ user, channelId, text, utcOffset }));
+
+  on(socket, "poll:vote", async ({ messageId, option }) => {
+    return { poll: await votePoll({ user, messageId, option }) };
+  });
 
   on(socket, "typing:start", (payload) => sendTyping(payload, true));
   on(socket, "typing:stop", (payload) => sendTyping(payload, false));

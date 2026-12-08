@@ -13,6 +13,7 @@ import Channel from "../models/Channel.js";
 import Message from "../models/Message.js";
 import User from "../models/User.js";
 import Workspace from "../models/Workspace.js";
+import { ensureBot } from "../services/bot.js";
 import { findMentionedIds } from "../utils/mentions.js";
 import { CHANNELS, CONVERSATIONS, DMS, MEERA_LAST_READ, PASSWORD, USERS, WORKSPACE_NAME } from "./seedData.js";
 
@@ -136,6 +137,7 @@ console.log(`Created ${drafts.length} messages (${topLevel} top-level, ${drafts.
 console.log(`Invite link path: /join/${workspace.inviteCode}`);
 console.log(`Log in with ${Object.values(USERS).map((u) => u.email).join(", ")} (password: ${PASSWORD})`);
 console.log("Next: npm run backfill   (creates the embeddings for semantic search)");
+await ensureBot(); // the new demo workspace needs Cirqo Bot (the server also does this when it starts)
 await mongoose.disconnect();
 
 // ---------- helpers ----------
