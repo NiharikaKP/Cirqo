@@ -19,7 +19,8 @@ export default function Avatar({ name = "", url, size = 36 }) {
   const style = { width: size, height: size, fontSize: size * 0.38 };
 
   if (url) {
-    return <img src={url} alt="" style={style} className="shrink-0 rounded-full object-cover" />;
+    // no-referrer: Google profile pictures sometimes refuse to load when they see where the request came from.
+    return <img src={url} alt="" referrerPolicy="no-referrer" style={style} className="shrink-0 rounded-full object-cover" />;
   }
 
   return (

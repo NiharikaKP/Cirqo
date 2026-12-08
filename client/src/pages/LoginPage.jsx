@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import { FormError, PasswordField, SubmitButton, TextField } from "../components/FormParts";
+import GoogleButton from "../components/GoogleButton";
 import { useAuthStore } from "../store/authStore";
 
 export default function LoginPage() {
@@ -54,6 +55,7 @@ export default function LoginPage() {
           Log in
         </SubmitButton>
       </form>
+      <GoogleButton />
 
       <p className="mt-6 text-ink-soft">
         New to Cirqo?{" "}

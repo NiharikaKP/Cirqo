@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { useAutoHeight } from "../hooks/useAutoHeight";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { useMentionPicker } from "../hooks/useMentionPicker";
+import { useSmartReplies } from "../hooks/useSmartReplies";
 import { useUploads } from "../hooks/useUploads";
 import { drafts } from "../lib/drafts";
 import { channelTitle } from "../lib/format";
@@ -16,6 +17,7 @@ import ComposerFiles from "./ComposerFiles";
 import EmojiPopover, { preloadEmojiPicker } from "./EmojiPopover";
 import { AttachIcon, SmileIcon } from "./icons";
 import MentionMenu from "./MentionMenu";
+import SmartReplies from "./SmartReplies";
 
 const MAX_TEXT = 4000;
 const TYPING_REPEAT = 2500; // send typing:start at most this often
@@ -37,15 +39,20 @@ export default function Composer({ channel, parentId }) {
   const dragging = useFileDrop(uploads.add, !isThread);
   const typing = useTypingEvents(channel._id);
   const mentions = useMentionPicker(useMentionPeople(channel));
+  const [blocked, setBlocked] = useState(""); // why the toxicity filter refused the last message
+  const [sending, setSending] = useState(0); // how many of my messages are still waiting for the server
 
   const hasContent = text.trim() !== "" || uploads.files.length > 0;
   const canSend = connected && hasContent && !uploads.uploading;
   const left = MAX_TEXT - text.length;
   const placeholder = isThread ? "Reply…" : `Message ${channelTitle(channel)}`;
+  // Suggestions only in the channel (not in threads), and only while the box is empty.
+  const smartReplies = useSmartReplies(channel, !isThread && !hasContent);
 
   function updateText(value) {
     drafts.set(draftKey, value);
     setText(value);
+    setBlocked(""); // they are changing the text, so the old notice no longer applies
   }
 
   useAutoHeight(inputRef, text);
@@ -68,14 +75,19 @@ export default function Composer({ channel, parentId }) {
     mentions.close();
     typing.stop();
     inputRef.current.focus();
+    setSending((count) => count + 1);
     try {
       await sendMessage(channel._id, sent, attachments, parentId);
     } catch (error) {
-      toast.error(error.message);
       // Give everything back, in front of anything added in the meantime.
       uploads.putBack(attachments);
       const typed = drafts.get(draftKey);
       updateText(typed ? `${sent}\n${typed}` : sent);
+      // Blocked by the toxicity filter: explain it right under the box instead of a toast.
+      if (error.moderation) setBlocked(error.message);
+      else toast.error(error.message);
+    } finally {
+      setSending((count) => count - 1);
     }
   }
 
@@ -123,6 +135,11 @@ export default function Composer({ channel, parentId }) {
     replaceText(value, selectionStart + emoji.length, () => setPickerAnchor(null));
   }
 
+  // A suggested reply goes into the box with the cursor at the end. It is not sent.
+  function pickSmartReply(reply) {
+    replaceText(reply, reply.length);
+  }
+
   function insertMention(person) {
     const { value, cursor } = mentions.pick(person, text);
     replaceText(value, cursor);
@@ -134,7 +151,10 @@ export default function Composer({ channel, parentId }) {
         {mentions.open ? (
           <MentionMenu id={menuId} matches={mentions.matches} active={mentions.active} onPick={insertMention} />
         ) : null}
-        <div className="rounded-3xl border border-line bg-field p-1.5 focus-within:border-link">
+        <SmartReplies replies={smartReplies} onPick={pickSmartReply} />
+        <div
+          className={`rounded-3xl border bg-field p-1.5 ${blocked ? "border-danger" : "border-line focus-within:border-link"}`}
+        >
           <ComposerFiles files={uploads.files} onRemove={uploads.remove} />
           <div className="flex items-end gap-1">
             <label htmlFor={isThread ? "thread-composer" : "composer"} className="sr-only">
@@ -178,6 +198,17 @@ export default function Composer({ channel, parentId }) {
             </Button>
           </div>
         </div>
+        {blocked ? (
+          <p role="alert" className="mt-2 px-4 text-sm text-danger">
+            {blocked} Change the message to send it.
+          </p>
+        ) : sending > 0 ? (
+          // While the toxicity filter checks a message it can take a few seconds. The line only fades in
+          // after 0.6 s (index.css), so normal fast sends don't make it flicker.
+          <p role="status" className="sending-hint mt-2 px-4 text-sm text-ink-soft">
+            Sending…
+          </p>
+        ) : null}
       </form>
 
       {/* Outside of the form: Enter in the emoji search must not send the message. */}

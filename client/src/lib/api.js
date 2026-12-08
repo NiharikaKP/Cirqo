@@ -33,8 +33,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     // A 401 on a request that carried a token means the token is no longer valid.
-    // A 401 from the login form just means a wrong password, so it is ignored here.
-    const isLogin = error.config?.url === "/auth/login";
+    // A 401 from the login form or Google sign-in just means it failed, so it is ignored here.
+    const isLogin = error.config?.url === "/auth/login" || error.config?.url === "/auth/google";
     if (error.response?.status === 401 && !isLogin) onSessionExpired();
     return Promise.reject(error);
   }

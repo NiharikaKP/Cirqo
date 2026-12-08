@@ -257,3 +257,42 @@
     transition: none !important;
   }
 }
+
+/* Smart replies: the chips fade in when they arrive, so the eye notices them without a jump. */
+@keyframes smart-replies-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.smart-replies {
+  animation: smart-replies-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-replies {
+    animation: none;
+  }
+}
+
+/* "Sending…" under the composer: only shows up if sending takes longer than 0.6 s. */
+@keyframes sending-hint-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sending-hint {
+  opacity: 0;
+  animation: sending-hint-in 200ms ease-out 600ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sending-hint {
+    animation-duration: 1ms;
+  }
+}

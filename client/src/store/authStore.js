@@ -31,6 +31,8 @@ export const useAuthStore = create((set) => ({
   // Both return an error message, or null when it worked.
   login: (form) => authenticate("/auth/login", form, set),
   register: (form) => authenticate("/auth/register", form, set),
+  // credential = the ID token from the "Continue with Google" button.
+  loginWithGoogle: (credential) => authenticate("/auth/google", { credential }, set),
 
   logout() {
     clearToken();
@@ -38,7 +40,7 @@ export const useAuthStore = create((set) => ({
   },
 }));
 
-// Login and register work the same way: send the form, keep the token, remember the user.
+// Login, register and Google sign-in work the same way: send the form, keep the token, remember the user.
 async function authenticate(path, form, set) {
   try {
     const { data } = await api.post(path, form);

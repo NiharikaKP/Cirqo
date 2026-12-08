@@ -10,6 +10,7 @@ export default function EditBox({ message }) {
   const setEditing = useChatStore((state) => state.setEditing);
   const [text, setText] = useState(message.text);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(""); // the toxicity filter's reason, shown under the box
   const inputRef = useRef(null);
   useAutoHeight(inputRef, text);
 
@@ -40,7 +41,8 @@ export default function EditBox({ message }) {
       await editMessage(message._id, text);
       close();
     } catch (error) {
-      toast.error(error.message);
+      if (error.moderation) setBlocked(error.message);
+      else toast.error(error.message);
       setBusy(false);
     }
   }
@@ -62,10 +64,18 @@ export default function EditBox({ message }) {
         rows={1}
         maxLength={4000}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          setBlocked("");
+        }}
         onKeyDown={handleKeyDown}
         className="block w-full resize-none bg-transparent px-2 py-1 outline-none"
       />
+      {blocked ? (
+        <p role="alert" className="px-2 pt-1 text-sm text-danger">
+          {blocked}
+        </p>
+      ) : null}
       <div className="mt-1 flex justify-end gap-2">
         <Button variant="quiet" onClick={close} className="px-4 py-1 text-sm">
           Cancel
