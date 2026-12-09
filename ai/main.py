@@ -122,7 +122,9 @@ fast_client = genai.Client(
     ),
 )
 
-app = FastAPI(title="Cirqo AI service")
+# The service is internal, so the automatic /docs, /redoc and /openapi.json pages are switched off:
+# strangers on the internet don't need a map of our endpoints.
+app = FastAPI(title="Cirqo AI service", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 # ---------- Error format: always { "error": "message" }, like the Node server ----------
