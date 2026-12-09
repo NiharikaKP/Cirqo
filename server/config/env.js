@@ -17,6 +17,11 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+// Anyone who knows JWT_SECRET can make a login token for any account, so it must be long and random.
+if (process.env.JWT_SECRET.length < 32) {
+  console.warn("Warning: JWT_SECRET is shorter than 32 characters. Use a long random value (see README).");
+}
+
 export const PORT = process.env.PORT || 5000;
 
 // CLIENT_URL may hold several origins separated by commas.

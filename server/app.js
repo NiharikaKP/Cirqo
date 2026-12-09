@@ -18,6 +18,14 @@ app.disable("x-powered-by");
 // Render puts one proxy in front of us. Trusting it gives the rate limiter the real client IP.
 app.set("trust proxy", 1);
 
+// Safety headers for every answer. The API only sends JSON, so browsers must never guess another
+// type (nosniff), never show it inside a frame, and never pass our URLs on to other sites.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
 app.use(cors);
 app.use(express.json({ limit: "100kb" }));
 
