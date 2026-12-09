@@ -1,4 +1,4 @@
-import { MODERATION_TIMEOUT_MS, PORT, features } from "./config/env.js"; // must be the first import: it loads .env
+import { CLOUDINARY_CLOUD, MODERATION_TIMEOUT_MS, PORT, features } from "./config/env.js"; // must be the first import: it loads .env
 import http from "node:http";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
@@ -27,6 +27,7 @@ server.listen(PORT, () => {
   const onOff = (on) => (on ? "on" : "off");
   console.log(
     `Optional features: AI ${onOff(features.ai)}, Google sign-in ${onOff(features.googleSignIn)}, moderation ${onOff(features.moderation)}` +
-      (features.moderation ? ` (waits up to ${MODERATION_TIMEOUT_MS / 1000} s)` : "")
+      (features.moderation ? ` (waits up to ${MODERATION_TIMEOUT_MS / 1000} s)` : "") +
+      `, attachments from ${CLOUDINARY_CLOUD ? `Cloudinary cloud "${CLOUDINARY_CLOUD}" only` : "any Cloudinary cloud"}`
   );
 });

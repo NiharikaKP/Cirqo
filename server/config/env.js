@@ -33,6 +33,9 @@ export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || "";
 const timeout = Number(process.env.MODERATION_TIMEOUT_MS);
 export const MODERATION_TIMEOUT_MS = Number.isFinite(timeout) && timeout >= 1000 ? Math.min(timeout, 10_000) : 3000;
 
+// Attachments must be files uploaded to Cloudinary. With this set, only to our own cloud (CLAUDE.md).
+export const CLOUDINARY_CLOUD = process.env.CLOUDINARY_CLOUD?.trim() || "";
+
 export const features = {
   ai: Boolean(process.env.AI_URL && process.env.AI_KEY),
   googleSignIn: Boolean(GOOGLE_CLIENT_ID),

@@ -1,5 +1,6 @@
 // Everything that changes messages. createMessage is used by both POST /channels/:id/messages
 // and the message:send socket event, so both follow the same rules.
+import { CLOUDINARY_CLOUD } from "../config/env.js";
 import Message from "../models/Message.js";
 import User, { SENDER_FIELDS } from "../models/User.js";
 import Workspace from "../models/Workspace.js";
@@ -301,11 +302,32 @@ function checkAttachments(attachments) {
     const kind = file?.kind === "image" ? "image" : "file";
     const size = file?.size;
 
-    // https only: a "javascript:" link would run code when someone clicks it.
-    const validUrl = url.startsWith("https://") && url.length <= 1000;
+    const validUrl = isCloudinaryUrl(url);
     const validSize = typeof size === "number" && size >= 0 && size <= MAX_FILE_SIZE;
     if (!validUrl || !name || !validSize) throw new HttpError(400, "One of the files is not valid");
 
     return { url, name, kind, size };
   });
+}
+
+// Files are uploaded to Cloudinary by the browser, so a real attachment always points there.
+// Any other link is refused: a "javascript:" link would run code when clicked, and an image from
+// someone's own server would tell them the IP address of everyone who opens the channel.
+function isCloudinaryUrl(text) {
+  if (text.length > 1000) return false;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return false;
+  }
+  const cloud = url.pathname.split("/")[1]; // https://res.cloudinary.com/<cloud>/image/upload/…
+  return (
+    url.protocol === "https:" &&
+    url.hostname === "res.cloudinary.com" &&
+    !url.username &&
+    !url.password &&
+    Boolean(cloud) &&
+    (!CLOUDINARY_CLOUD || cloud === CLOUDINARY_CLOUD)
+  );
 }
