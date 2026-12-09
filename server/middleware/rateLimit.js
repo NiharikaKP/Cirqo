@@ -1,8 +1,18 @@
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { readToken } from "../utils/token.js";
 
 // Builds the function that answers when a client goes over the limit.
 function tooMany(message) {
   return (req, res) => res.status(429).json({ error: message });
+}
+
+// Who a request counts against: the logged-in user if the token is valid, otherwise the IP address.
+// Per user, because a whole class behind one college Wi-Fi shares one IP and would block each other.
+// Checking the token's signature is cheap (no database), so this runs before requireAuth.
+function userOrIp(req) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  const userId = scheme === "Bearer" && token ? readToken(token) : null;
+  return userId ? `user:${userId}` : `ip:${ipKeyGenerator(req.ip)}`;
 }
 
 // Every /api route: stops one client from flooding the server.
@@ -11,6 +21,7 @@ export const apiLimiter = rateLimit({
   limit: 300,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  keyGenerator: userOrIp,
   handler: tooMany("Too many requests. Please try again in a minute"),
 });
 

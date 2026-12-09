@@ -4,6 +4,7 @@ import { markRead } from "../services/channels.js";
 import { runCommand } from "../services/commands.js";
 import { createMessage, deleteMessage, editMessage, toggleReaction, votePoll } from "../services/messages.js";
 import { rooms } from "../services/realtime.js";
+import { useSocketQuota } from "../services/socketLimit.js";
 import { asId } from "../utils/validate.js";
 
 export function registerChatHandlers(socket) {
@@ -61,12 +62,14 @@ export function registerChatHandlers(socket) {
 }
 
 // Wraps every handler: bad input or an error becomes ack({ error }) and never crashes the server.
+// It also applies the rate limit, so a script can't flood a channel through the socket.
 function on(socket, event, handler) {
   socket.on(event, async (...args) => {
     const last = args[args.length - 1];
     const ack = typeof last === "function" ? last : () => {};
     const payload = args[0] && typeof args[0] === "object" ? args[0] : {};
     try {
+      useSocketQuota(socket.data.user._id, event);
       const result = await handler(payload);
       ack({ ok: true, ...result });
     } catch (err) {
