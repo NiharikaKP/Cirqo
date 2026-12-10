@@ -21,7 +21,7 @@ export default function MessageList({ channel, onInvite, onOpenThread, jumpTo, o
   const error = useChatStore((state) => state.error);
   const retry = useChatStore((state) => state.retry);
 
-  if (status === "loading") return <Skeleton />;
+  if (status === "loading") return <MessageSkeleton />;
   if (status === "error") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 text-center">
@@ -235,10 +235,10 @@ function DayDivider({ date }) {
   );
 }
 
-// Grey shapes in place of messages while they load.
+// Grey shapes in place of messages while they load. Also shown while a workspace opens.
 const SKELETON_WIDTHS = ["w-2/3", "w-1/3", "w-1/2", "w-3/5"];
 
-function Skeleton() {
+export function MessageSkeleton() {
   return (
     <div role="status" className="flex flex-1 flex-col justify-end gap-5 overflow-hidden px-5 pb-4">
       <span className="sr-only">Loading messages…</span>

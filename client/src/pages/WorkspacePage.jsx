@@ -7,6 +7,7 @@ import ChatPane from "../components/ChatPane";
 import CreateChannelModal from "../components/CreateChannelModal";
 import IntegrationsModal from "../components/IntegrationsModal";
 import InviteModal from "../components/InviteModal";
+import { MessageSkeleton } from "../components/MessageList";
 import Modal from "../components/Modal";
 import NewDmModal from "../components/NewDmModal";
 import SearchModal from "../components/SearchModal";
@@ -180,14 +181,25 @@ function Chat({ workspaceId, channelId, menuOpen, onOpenMenu, onInvite, onSearch
   const dms = useWorkspaceStore((state) => state.dms);
   const openWorkspace = useWorkspaceStore((state) => state.openWorkspace);
 
-  if (loadedId !== workspaceId || status === "loading") return <ChatHeader menuOpen={menuOpen} onOpenMenu={onOpenMenu} />;
+  if (loadedId !== workspaceId || status === "loading") {
+    return (
+      <>
+        <ChatHeader menuOpen={menuOpen} onOpenMenu={onOpenMenu} />
+        <MessageSkeleton />
+      </>
+    );
+  }
 
+  // The header stays, so on a phone the menu (and the other workspaces) can still be opened.
   if (status === "error") {
     return (
-      <div className="m-auto flex flex-col items-center gap-4 px-5 text-center">
-        <p className="text-ink-soft">{error}</p>
-        <Button onClick={() => openWorkspace(workspaceId)}>Try again</Button>
-      </div>
+      <>
+        <ChatHeader menuOpen={menuOpen} onOpenMenu={onOpenMenu} />
+        <div className="m-auto flex flex-col items-center gap-4 px-5 text-center">
+          <p className="text-ink-soft">{error}</p>
+          <Button onClick={() => openWorkspace(workspaceId)}>Try again</Button>
+        </div>
+      </>
     );
   }
 

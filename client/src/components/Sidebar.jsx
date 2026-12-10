@@ -21,6 +21,8 @@ export default function Sidebar({
   const channels = useWorkspaceStore((state) => state.channels);
   const dms = useWorkspaceStore((state) => state.dms);
   const onlineIds = useWorkspaceStore((state) => state.onlineIds);
+  // Right after switching workspace, the store still holds the previous one for a moment.
+  const loading = useWorkspaceStore((state) => state.workspaceId !== workspace._id || state.status === "loading");
   const myId = useAuthStore((state) => state.user?._id);
   const isAdmin = useWorkspaceStore((state) => state.members.some((m) => m._id === myId && m.role === "admin"));
   // Joined channels, plus the one we are only looking at.
@@ -53,6 +55,7 @@ export default function Sidebar({
               <PlusIcon size={16} />
             </IconButton>
           </div>
+          {loading ? <RowsSkeleton count={4} /> : null}
           <ul>
             {visible.map((channel) => (
               <Row
@@ -76,6 +79,7 @@ export default function Sidebar({
               <PlusIcon size={16} />
             </IconButton>
           </div>
+          {loading ? <RowsSkeleton count={2} /> : null}
           <ul>
             {dms.map((dm) => (
               <Row
@@ -89,7 +93,7 @@ export default function Sidebar({
               </Row>
             ))}
           </ul>
-          {dms.length === 0 ? (
+          {dms.length === 0 && !loading ? (
             <button
               type="button"
               onClick={onNewDm}
@@ -102,6 +106,22 @@ export default function Sidebar({
       </div>
 
       <UserBar />
+    </div>
+  );
+}
+
+// Grey bars in place of channel names while the workspace opens.
+const ROW_WIDTHS = ["w-24", "w-32", "w-20", "w-28"];
+
+function RowsSkeleton({ count }) {
+  return (
+    <div aria-hidden="true" className="space-y-1">
+      {ROW_WIDTHS.slice(0, count).map((width) => (
+        <div key={width} className="flex animate-pulse items-center gap-2.5 px-3 py-2">
+          <span className="size-4 rounded bg-raised" />
+          <span className={`h-3.5 rounded-full bg-raised ${width}`} />
+        </div>
+      ))}
     </div>
   );
 }
