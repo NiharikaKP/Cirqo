@@ -25,6 +25,11 @@
           theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
         }
         document.documentElement.dataset.theme = theme;
+        // Phone browsers color their top bar with theme-color: match the rail of this mode.
+        // themeStore.js keeps it in step when the mode is switched.
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute("content", theme === "light" ? "#d3def5" : "#060b1a");
       })();
     </script>
   </head>
