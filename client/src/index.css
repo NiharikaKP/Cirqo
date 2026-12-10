@@ -258,8 +258,12 @@
   *,
   *::before,
   *::after {
-    animation: none !important;
-    transition: none !important;
+    /* Not "animation: none": things that fade in after a delay (.sending-hint,
+       .connection-banner) start at opacity 0 and would never appear. A 1 ms
+       animation still ends in its final state, it just has no visible motion. */
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
   }
 }
 
@@ -275,12 +279,6 @@
   animation: smart-replies-in 180ms ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .smart-replies {
-    animation: none;
-  }
-}
-
 /* "Sending…" under the composer: only shows up if sending takes longer than 0.6 s. */
 @keyframes sending-hint-in {
   from {
@@ -294,12 +292,6 @@
 .sending-hint {
   opacity: 0;
   animation: sending-hint-in 200ms ease-out 600ms forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sending-hint {
-    animation-duration: 1ms;
-  }
 }
 
 /* Poll bars grow and shrink when votes arrive live. */
