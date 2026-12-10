@@ -189,3 +189,6 @@ PROGRESS.md
 # Personal copy of the Major Project Report (name and Reg. No.) and its working files. Kept off GitHub on purpose.
 docs/Cirqo_Major_Project_Report.*
 .claude/report-wip/
+
+# Viva-prep notes on how Cirqo works. Kept off GitHub on purpose.
+docs/ARCHITECTURE.md
