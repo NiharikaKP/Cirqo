@@ -141,6 +141,11 @@
     translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 200ms;
 }
+/* Opening: visible at once (no visibility transition), so the keyboard focus can move into the
+   menu straight away. Closing keeps the 200 ms above: it stays visible while it slides out. */
+.drawer[data-open] {
+  transition: translate 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
 
 /* The toolbar of a message. visibility (and not opacity) also takes its buttons out of the Tab order
    while they are hidden. Shown on mouse over, on a message selected with the keyboard, and while one

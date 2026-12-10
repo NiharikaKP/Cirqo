@@ -27,7 +27,7 @@ export default function Sidebar({
   const visible = channels.filter((channel) => channel.isMember || channel._id === channelId);
 
   return (
-    <div className="flex w-64 shrink-0 flex-col bg-side">
+    <div data-sidebar className="flex w-64 shrink-0 flex-col bg-side">
       <div className="flex items-center gap-1 py-3 pr-2 pl-5">
         <h1 title={workspace.name} className="min-w-0 flex-1 truncate text-xl font-semibold">
           {workspace.name}

@@ -21,7 +21,7 @@ import TypingIndicator from "./TypingIndicator";
 // It is mounted again for every channel (key).
 // The URL holds the open thread (?thread=<messageId>) and a message to jump to (?msg=<messageId>),
 // so the browser's back button closes a thread, and search results are just links.
-export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
+export default function ChatPane({ channel, menuOpen, onOpenMenu, onInvite, onSearch }) {
   const openChannel = useChatStore((state) => state.openChannel);
   const closeChannel = useChatStore((state) => state.closeChannel);
   const leaveChannel = useWorkspaceStore((state) => state.leaveChannel);
@@ -81,6 +81,7 @@ export default function ChatPane({ channel, onOpenMenu, onInvite, onSearch }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <ChatHeader
           channel={channel}
+          menuOpen={menuOpen}
           onOpenMenu={onOpenMenu}
           onLeave={handleLeave}
           onAddPeople={() => setAddPeople(true)}

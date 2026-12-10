@@ -11,14 +11,30 @@ const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"
 
 // Top bar of the chat. The menu button only shows on small screens.
 // channel is missing while the workspace is still loading. onMeet is missing where no meeting can start.
-export default function ChatHeader({ channel, onOpenMenu, onLeave, onAddPeople, onCatchUp, onSearch, onMeet }) {
+export default function ChatHeader({ channel, menuOpen, onOpenMenu, onLeave, onAddPeople, onCatchUp, onSearch, onMeet }) {
   const canLeave = channel?.isMember && channel.type !== "dm" && channel.name !== "general";
   const canAddPeople = channel?.isMember && channel.type === "private";
+  // On a phone the channel list is hidden, so the menu button gets an amber dot when another
+  // channel or DM has unread messages. Channels I haven't joined don't count (the sidebar hides them too).
+  const unreadElsewhere = useWorkspaceStore((state) =>
+    [...state.channels, ...state.dms].some(
+      (item) => item._id !== channel?._id && item.unreadCount > 0 && (item.type === "dm" || item.isMember)
+    )
+  );
 
   return (
     <header className="flex min-h-16 items-center gap-3 border-b border-line px-5 py-2">
-      <IconButton label="Open menu" onClick={onOpenMenu} className="-ml-2 md:hidden">
+      <IconButton
+        label={unreadElsewhere ? "Open menu (unread messages)" : "Open menu"}
+        aria-expanded={Boolean(menuOpen)}
+        aria-controls="app-menu"
+        onClick={onOpenMenu}
+        className="relative -ml-2 md:hidden"
+      >
         <MenuIcon size={20} />
+        {unreadElsewhere ? (
+          <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-unread ring-2 ring-panel" />
+        ) : null}
       </IconButton>
       {channel ? <Title channel={channel} /> : null}
       {channel ? (
