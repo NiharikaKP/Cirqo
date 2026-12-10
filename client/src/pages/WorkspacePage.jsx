@@ -4,6 +4,7 @@ import BrowseChannelsModal from "../components/BrowseChannelsModal";
 import Button from "../components/Button";
 import ChatHeader from "../components/ChatHeader";
 import ChatPane from "../components/ChatPane";
+import ConnectionBanner from "../components/ConnectionBanner";
 import CreateChannelModal from "../components/CreateChannelModal";
 import IntegrationsModal from "../components/IntegrationsModal";
 import InviteModal from "../components/InviteModal";
@@ -142,6 +143,7 @@ export default function WorkspacePage() {
         inert={menuOpen ? "" : undefined}
         className="relative flex min-w-0 flex-1 flex-col bg-panel outline-none"
       >
+        <ConnectionBanner />
         <Chat
           workspaceId={workspaceId}
           channelId={channelId}

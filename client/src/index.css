@@ -306,3 +306,9 @@
 .poll-bar {
   transition: scale 300ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+
+/* "Connecting to the server…" strip: only shows up if the connection stays down for a second. */
+.connection-banner {
+  opacity: 0;
+  animation: sending-hint-in 200ms ease-out 1000ms forwards;
+}
