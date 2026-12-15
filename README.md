@@ -83,15 +83,10 @@ Answers that only you see are labelled "Only visible to you" and are never saved
 ## Screenshots
 
 <!-- Add the images to docs/screenshots/ and replace each line below with ![caption](docs/screenshots/<file>.png) -->
+![Chat](docs/screenshots/chat.png)
+![AI catch-up](docs/screenshots/ai-summary.png)
+![Search](docs/screenshots/search.png)
 
-- _Screenshot: a channel in dark mode with a thread open_ (`docs/screenshots/chat-dark.png`)
-- _Screenshot: the same channel in light mode_ (`docs/screenshots/chat-light.png`)
-- _Screenshot: Catch me up summary_ (`docs/screenshots/catch-me-up.png`)
-- _Screenshot: semantic search (Ctrl+K)_ (`docs/screenshots/search.png`)
-- _Screenshot: slash command menu, a poll and an `/ask` answer_ (`docs/screenshots/commands.png`)
-- _Screenshot: smart reply chips and a blocked message_ (`docs/screenshots/smart-replies.png`)
-- _Screenshot: meeting card and the Integrations dialog_ (`docs/screenshots/integrations.png`)
-- _Screenshot: phone layout with the drawer open_ (`docs/screenshots/phone.png`)
 
 ---
 
